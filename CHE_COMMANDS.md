@@ -13,14 +13,14 @@ The agent MUST recognise these and react immediately.
 > **Conceptual difference:** Commands = UX entry point (slash `/che-X`) ↔ Skills = content/executor of work.
 > DO NOT turn ALL commands into skills. The separation below is intentional (KISS).
 
-### Category A — 40 "heavy" commands = PREFLIGHT VALIDATION WRAPPER → invoke corresponding Skill / CLI module:
+### Category A — 41 "heavy" commands = PREFLIGHT VALIDATION WRAPPER → invoke corresponding Skill / CLI module:
 | Command | Skill / module | Why separate wrapper? |
 |---|---|---|
 | `/che-architect` | `che-architect` | Strategic system design: stack, infra, security, compliance, accessibility, and operations. |
 | `/che-archeology` | `che-archeology` | Infers project Intent and Roadmap from git history and merged PRs. |
 | `/che-xray [worktree]` | `che-xray` | Scans tech stack, structure, and patterns. |
 | `/che-onboarding [worktree]` | `che-onboarding` | Interactive Product & Architecture context capture. |
-| `/che-spec [input] [worktree] [slug]` | `che-spec` | §19 binding preflight (confirmed worktree + level 2 created) → skill generates/validates SPEC in $CHE_WORKSPACE_SHARED. 4 input sources. Approved gate. **DOES NOT depend on /che-act — runs alone.** |
+| `/che-spec [input] [worktree] [slug]` | `che-spec` | §19 binding preflight (confirmed worktree + level 2 created) → skill generates/validates SPEC in $CHE_WORKSPACE_SHARED. 5 input sources. Approved gate. **DOES NOT depend on /che-act — runs alone.** |
 | `/che-plan [worktree] [slug]` | `che-plan` | Preflight SPEC Approved → skill transforms spec into Jira/Linear/ClickUp tickets with BDD ACs. |
 | `/che-act` | `che-act` | Worktree preflight → skill executes §0.5 SPEC GATE (auto-invokes che-spec if none Approved) → scope capture + TASK GRAPH. |
 | `/che-parallel` | `che-act` → `che-executor-dispatcher` | Worktree preflight + force_parallel flag + error if not parallelisable. |
@@ -33,6 +33,7 @@ The agent MUST recognise these and react immediately.
 | `/che-simplify [target] [--goals=...]` | `che-simplify` | Plan reduction under fixed goals: classifies essential vs accidental complexity, proposes the smallest plan that still meets the goals, with a decision trail. Target = task-graph / gh-stack / spec / worktree. |
 | `/che-refactor <worktree> --scope=...` | `che-refactor` | Behaviour-preserving refactoring (Fowler). Precondition: green test safety net (missing coverage → characterization tests first). Never runs inside /che-ship. |
 | `/che-explain` | `che-explain` | Input preflight (gh auth for PR / MCP for ticket / worktree for branch) → DIDACTIC explanation with Mermaid diagrams + attention points. Default = simple and short; `--deep` = technical depth (3 diagrams, walkthrough, design decisions, contracts, edge cases, how to test). DIFFERENT from /che-review (blocking verdict) and /che-spec (formal plan). |
+| `/che-context <ticket\|brief\|doc\|worktree>` | `che-context` | Ticket contextualisation dossier BEFORE `/che-spec`. Investigates ticket + comments (MCP), repo code, docs/ADRs, project context artefacts and past decisions → ONE durable dossier (ask, expected outcome, where to work + blast radius, constraints, dependencies/prior art, risks, open questions with severity, handoff block). Returns `CONTEXT_PATH` / `READINESS` / `BLOCKERS`; feeds `/che-spec` as input source E (no re-ask). Default concise, `--deep` adds diagrams + module walkthrough. NOT a gate, never writes a SPEC, never a verdict. |
 | `/che-manual-test` | `che-manual-test-executor` | Worktree preflight + §19 session binding + resolves the plan + **`che manual-plan validate` gate** + capability probe (browser / terminal / video) → executes each AC's executable contract via **Chrome DevTools MCP** (UI) and the **terminal** (HTTP/API) + screenshot/video/console/network evidence + final report. DIFFERENT from /che-qa (QA = only automated build/lint/test commands). |
 | `/che-manual-plan [--worktree ...] [--path ...]` | `che-manual-plan` | `che manual-plan sync` scaffolds the plan (or migrates a legacy prose one) → fills each AC's executable contract from the SPEC / ticket / diff → `che manual-plan validate` is the gate. Idempotent: updates if it exists, creates if it does not. Feeds /che-manual-test (executes) and /che-manual-verification (renders for a layperson). |
 | `/che-manual-verification [target] [--worktree ...] [--lane auto\|local\|preview\|remote]` | `che-manual-verification` | Reads the session context (ticket + SPEC + diff + PR + existing manual_test_plan) → WRITES a plain-language guide a non-technical person can execute: what was implemented/changed/fixed, numbered steps for local or PR-preview verification, the route to a deployed environment when neither is possible, and the evidence to capture (logs, screenshots, video). DOES NOT execute the steps (that is /che-manual-test) and gives no verdict (that is /che-review). |
@@ -106,9 +107,9 @@ The agent MUST recognise these and react immediately.
 
 ---
 
-## `/che-spec [input_type:ticket|prd-flockr|desc|existing] [input_value] [worktree] [slug]`
+## `/che-spec [input_type:ticket|prd-flockr|desc|existing|context] [input_value] [worktree] [slug]`
 
-**What it does:** Standalone entry-point for generating or validating a **Che Execution Specification (SPEC)** — anti-hallucination/anti-scope-drift planning artifact that replaces legacy Flockr PRD. Saves DURABLE in `$CHE_WORKSPACE_SHARED/specs/<slug>/<ts>-spec.md` (outside sessions/, outside user worktree). 4 accepted input sources: (A) existing Approved SPEC; (B) Ticket URL (Linear FLO-XXX / ClickUp / GitHub Issue); (C) legacy-project PRD path (.md); (D) brief inline description with iterative prompts.
+**What it does:** Standalone entry-point for generating or validating a **Che Execution Specification (SPEC)** — anti-hallucination/anti-scope-drift planning artifact that replaces legacy Flockr PRD. Saves DURABLE in `$CHE_WORKSPACE_SHARED/specs/<slug>/<ts>-spec.md` (outside sessions/, outside user worktree). 5 accepted input sources: (A) existing Approved SPEC; (B) Ticket URL (Linear FLO-XXX / ClickUp / GitHub Issue); (C) legacy-project PRD path (.md); (D) brief inline description with iterative prompts; (E) a `che-context` dossier — reuses its file inventory, constraints and risks and does NOT re-ask the questions it already answered.
 **When to invoke:** User wants to draft/update a SPEC **before** /che-act, or standalone for planning document, or when SM §0.5 auto-invokes it because no Approved SPEC exists.
 **Agent action on this command:**
 1. IMMEDIATELY call `che-spec` skill.
@@ -355,6 +356,37 @@ Agent action: ask confirmation first.
 
 ---
 
+## `/che-context <TICKET_URL_OR_KEY | "brief text" | /abs/doc.md> [--worktree /abs/path] [--deep]`
+
+**What it does:** Builds the **contextualisation dossier** you read BEFORE writing a SPEC. It reads the ticket and its comments, the code the ticket will touch, the repo docs/ADRs, the project context artefacts (`project_profile.md`, `architecture.md`, `product_context.md`, `roadmap.md`, glossary/conventions) and past decisions — then answers, in one durable document: what is being asked · what the observable outcome is · where to work (candidate files + blast radius) · what constrains the solution · what it depends on and what already exists to reuse · the risks · the open questions with severity · and a ready-to-paste handoff block for `/che-spec`.
+**DIFFERENT from `/che-explain`** (comprehension, ephemeral session, no constraints/blast radius), from `/che-interrogate` (blocking gate that runs inside spec/act and returns questions only) and from `/che-spec` (which writes the SPEC).
+**When to invoke:** A ticket or brief lands and you want to understand the terrain before committing to a spec — especially when the ticket is thin, when you suspect the feature partly exists, or when you need to know the restrictions before estimating.
+
+**Agent action:**
+1. Invoke `che-context` skill IMMEDIATELY.
+2. Preflight §1: `che` CLI guard + `compute_paths` + `ensure_dirs`. No bound worktree → ASK for the absolute path and bind (§19); a dossier without a repo is fiction.
+3. Classify the input, first match wins: ticket URL/key (MCP) → Mode A; free-text brief → Mode B; PRD/doc path → Mode C; several tickets → Mode D (cross-ticket contradictions become ONE finding).
+4. Run the §3 pipeline in order: ticket + comments → project context artefacts → repo docs/ADRs → code reality (`che-graph query` when indexed, else Grep/Glob) → past decisions → blast-radius estimate. Every claim labelled `[verified: pointer]` / `[inference]` / `[unknown: … → how to obtain]`.
+5. Write the 8-section dossier (5-line header first). Default = concise; `--deep` adds exactly four things: flow diagram, module walkthrough, contracts touched, alternatives considered.
+6. Compute the advisory verdict `READY` / `READY_WITH_ASSUMPTIONS` / `BLOCKED` from §7 severities. It never blocks — the authoritative gate remains `che-spec` §1.6.
+7. Save via `che output_path "context" "che-context" "<related_id>" "workspace" "md"` → `$CHE_WORKSPACE_SHARED/context/<related_id>/` (DURABLE; never inside the worktree).
+8. Return the last 3 parseable lines: `CONTEXT_PATH=<abs>` · `READINESS=<verdict>` · `BLOCKERS=<ids|NONE>`.
+9. Deliver a ≤400-word chat summary in the chat language (4 sections: what was investigated · the ask + expected outcome · top 3 constraints/risks · blocking questions or none) + the path + ONE next command.
+
+**Hard rules:** never writes a SPEC or a plan · never a verdict · never invents ticket content or a module · reuses before proposing to create · flags any secret found while reading and routes it to `che-compliance` · passes the dossier to `/che-spec` as input source E so answered questions are not re-asked.
+
+**Syntax examples:**
+
+```
+/che-context https://linear.app/flockr/issue/FLO-745
+/che-context FLO-745 --deep
+/che-context "Refund flow must fail closed when the PSP times out"
+/che-context /abs/docs/prd/refunds.md --worktree /abs/path/to/worktree
+/che-context FLO-745 FLO-752        # several tickets — contradictions consolidated into one finding
+```
+
+---
+
 ## `/che-manual-test <--worktree /abs/path> [--task-id <slug> OR --plan-path <abs/path/to/manual_test_plan.md>]`
 
 **What it does:** Executes a **validated** manual test plan step-by-step. UI steps run on the **Chrome DevTools MCP** (navigate, snapshot, click, fill, press, wait) and HTTP/API steps run in the **terminal** — so the API lane works with or without a browser. Records evidence per acceptance criterion (screenshots, optional `.mp4` video via `screencast_start`/`screencast_stop`, console log, network log, API responses) and delivers a report with a verdict per AC. DIFFERENT from `/che-qa` (automated build/lint/test only). Safety: never touches production without two confirmations, mandatory setup approval gate, and a **capability probe** so a missing tool degrades the run instead of crashing it.
@@ -498,13 +530,14 @@ Agent action: ask confirmation first.
 
 | Command | Primary skill invoked |
 |---|---|
-| `/che-spec` | `che-spec` (4 input sources: existing / ticket URL / legacy PRD path / brief description; YAML frontmatter + 7 canonical sections; Approved gate; saves DURABLE workspace-shared; standalone or automatically invoked by SM §0.5 in /che-act) |
+| `/che-spec` | `che-spec` (5 input sources: existing / ticket URL / legacy PRD path / brief description / `che-context` dossier; YAML frontmatter + 7 canonical sections; Approved gate; saves DURABLE workspace-shared; standalone or automatically invoked by SM §0.5 in /che-act) |
 | `/che-act` | `che-act` (§0.5 auto-invokes che-spec if no Approved SPEC; auto-detects serial vs parallel; falls back to serial if any precondition fails) |
 | `/che-parallel` | `che-act` → `che-executor-dispatcher` (explicit parallel; ERROR if cannot parallelise; no serial fallback) |
 | `/che-ship` | `che-ship` (commits → push → DRAFT PR → assign) |
 | `/che-fix` | `che-debugger-bugfix` (scientific debug loop, different from features) |
 | `/che-review` | `che-code-review` (HIGH / CRITICAL + scope only) |
 | `/che-explain` | `che-explain` (didactic explainer for PR / ticket / branch — Mermaid diagrams, default simple and `--deep` technical, NO verdict) |
+| `/che-context` | `che-context` (durable contextualisation dossier BEFORE a SPEC: ask, outcome, blast radius, constraints, dependencies, risks, open questions + handoff. Feeds `/che-spec` source E. No gate, no SPEC, no verdict) |
 | `/che-manual-test` | `che-manual-test-executor` (Chrome DevTools MCP for UI + terminal for HTTP/API, contract-driven steps with screenshot/video/console/network evidence + report. Gate: `che manual-plan validate`. MANDATORY setup approval gate + capability probe.) |
 | `/che-manual-plan` | `che-manual-plan` (creates or updates `manual_test_plan.md` in the executable-contract format via `che manual-plan sync`; `che manual-plan validate` is the gate. Feeds /che-manual-test and /che-manual-verification.) |
 | `/che-manual-verification` | `che-manual-verification` (writes a plain-language verification guide for a non-technical person: what changed, local/preview/deployed steps, evidence checklist. WRITES only — never executes, never a verdict.) |

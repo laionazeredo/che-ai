@@ -32,6 +32,7 @@ or two contradictory tickets are caught before a single line of SPEC exists.
 
 **Anti re-ask:** if `intake` already ran for this SPEC (`readiness_report` + `open_assumptions` in the
 frontmatter), `act` mode does **not** repeat answered questions. It re-runs only the `act` lenses below.
+A `che-context` dossier's §7 ids also count as already asked — do not re-raise them.
 
 ---
 
