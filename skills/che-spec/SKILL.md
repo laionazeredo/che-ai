@@ -1,6 +1,6 @@
 ---
 name: "che-spec"
-description: "Generate or validate a Che Execution Specification (SPEC). 4 inputs: existing spec file, ticket URL (Linear/ClickUp/GitHub), legacy-project PRD .md path, or inline brief. Runs the che-interrogate intake readiness gate on the RAW input BEFORE drafting (thin tickets, logical gaps, contradictory multi-ticket input). Produces a human-first §0 executive summary (≤15 lines) plus 7 machine sections + YAML frontmatter, user-approved before save into $CHE_WORKSPACE_SHARED/specs/<slug>/<ts>-spec.md (DURABLE workspace area OUTSIDE user worktree code)."
+description: "Generate or validate a Che Execution Specification (SPEC). 5 inputs: existing spec file, ticket URL (Linear/ClickUp/GitHub), legacy-project PRD .md path, inline brief, or a che-context dossier. Runs the che-interrogate intake readiness gate on the RAW input BEFORE drafting (thin tickets, logical gaps, contradictory multi-ticket input). Produces a human-first §0 executive summary (≤15 lines) plus 7 machine sections + YAML frontmatter, user-approved before save into $CHE_WORKSPACE_SHARED/specs/<slug>/<ts>-spec.md (DURABLE workspace area OUTSIDE user worktree code)."
 ---
 
 # Che Spec Generator (SPEC)
@@ -162,10 +162,11 @@ fi
    `EXPLICIT_OVERRIDE_READINESS_GATE: <1-line reason ≤120 chars>`, logged via
    `che decision_append "$WORKTREE_ROOT" "READINESS_GATE_OVERRIDE" "<reason>"`.
 6. **Evidence bar (`engineering-contracts` §0 EBC):** every premise carried into §1 or §3 cites E1–E3, or is recorded in `open_assumptions`. An uncited premise is an assumption, never a fact.
+7. **Anti re-ask with a dossier (source E):** when a `che-context` dossier exists for this ticket, its §7 question ids are **already asked**. Do not re-raise an id answered there; re-run only the lenses the dossier could not settle. Without a dossier, the gate behaves exactly as before.
 
 ---
 
-## §2 SOURCE SELECTION (4 inputs)
+## §2 SOURCE SELECTION (5 inputs)
 
 Present choices when input arg is missing or ambiguous. First match wins, never fallback silently.
 
@@ -175,6 +176,7 @@ Present choices when input arg is missing or ambiguous. First match wins, never 
 | B | **Ticket URL** (Linear FLO-XXX, ClickUp, GitHub issue) | Full URL | 1. Try to extract title + description + status via MCP tools (`mcp_flockr-linear`, `mcp_laion-clickup`, `mcp_github`). If MCP fails → fall back to user-provided inline description. 2. Populate frontmatter `ticket_ref:` + `spec_id:` from slug. 3. Seed §1 WHY bullets from ticket description. 4. Seed §4 MUST ACs = 3 bullets if ticket has Acceptance Criteria field. |
 | C | **Legacy PRD** (Project legacy .md) | Absolute path to `.md` file | Parse with headings, map: `Problem / Background` → §1 WHY; `Goals` → §4 MUST; `Non-Goals` → §1 Non-goals; `Data Model / Migration` → §6 Hints; `Acceptance Criteria` → §4 MUST AC, each prefixed `GWT` verbatim; `Risk` → §5 Rollback trigger. If section missing → leave empty and prompt user to fill during §4 review. |
 | D | **Inline brief** (short text 2–5 sentences) | User typed description or typed nothing at all → walk through interactive prompts 1-by-1 | Prompt for: change_class (feature|bug|refactor|perf|ops); 3 bullets §1 WHY; 3 sections §2 (Can Touch ≤ 10 files, Can Create, Cannot Touch ≤ 5 lines); 3 PRE + 3 POST + 2 INVARIANTS in §3; 3 MUST + 1 SHOULD + 1 MAY §4 ACs (each AC must include GWT + TEST_METHOD literal). Defaults: `estimated_files_max=15`, `estimated_max_lines_add=400`, `new_dependencies=[]`, `pii_touch=none`, `supabase_rls_touch=false`, `currency_gbp_pence=false`, `domain=engineering`, `flags=LANG_PT_CHECK=ENABLED`. |
+| E | **`che-context` dossier** | Absolute `CONTEXT_PATH` (or the user pastes the three return lines) | Read the dossier. Seed §1 WHY from §1–§2, §2 SCOPE from §3 (files are already enumerated — reuse them, do not re-investigate), §3 PRE/POST from §4 constraints, §5 risks from §6, frontmatter `estimated_files_max`/`risk_level`/`new_dependencies`/`supabase_rls_touch` from §8. Carry §7 question ids into the intake gate as **already asked**: an id answered in the dossier is never re-raised. If the dossier is older than the last commit touching the cited files, re-verify only those pointers and say so. |
 
 ---
 
