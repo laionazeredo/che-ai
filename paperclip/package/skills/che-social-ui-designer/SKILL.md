@@ -69,7 +69,7 @@ When a design source was supplied, include a `Design Source` section with `sourc
 | **Layer stacking order (INDEX low → high)** | 0=photo → 1=overlay (if any) → 2=headline/subline → 3=CTA button → NEVER photo over text |
 | **Expected output** | `FINAL-C1-COVER@2x.png` 2160×2160 |
 
-Extra fields for **MODE B UI screens**: persona, job story, 3 core behaviors max, responsive breakpoints (mobile 375 / tablet 768 / desktop 1280).
+Extra fields for **MODE B UI screens**: persona, job story, 3 core behaviors max, responsive breakpoints (mobile 375 / tablet 768 / desktop 1280), reuse inventory (`references/REUSE_INVENTORY.md`) when the project already has a design system.
 Extra fields for **MODE C Design System**: tokens origin (Tailwind 4 config / from scratch), mandatory dark mode, components list (Button/Card/Input/Textarea/Badge/Avatar/Alert/Toggle/Switch/Radio/Checkbox/Select — default 12).
 Extra fields for **MODE D Logo & Branding (100% fill MANDATORY)**:
 | MODE D Field | Mandatory description |
@@ -186,10 +186,10 @@ Goal: Wireframes → Hi-Fi → Dev-Spec (React/Tailwind 4 pasteable output).
 
 | Stage | Executor Action | Revisor Validates |
 |---|---|---|
-| **SPEC GATE-1** | Write complete spec: persona / job story / 3 core behaviors / 2-3 screens / breakpoints / dark mode / tokens / palette / reuse components | User approved spec → `APPROVED.md` saved. |
+| **SPEC GATE-1** | Write complete spec: persona / job story / 3 core behaviors / 2-3 screens / breakpoints / dark mode / tokens / palette / **reuse inventory** per `references/REUSE_INVENTORY.md` (mandatory when the project already has a token source or component library; else `n/a (greenfield)`) | User approved spec → `APPROVED.md` saved. Inventory present when required; every `new` row has a search line + justification. |
 | **STAGE B1** | Low-fi wireframes (boxes + labels only; NO fills/photos). Max 3 screens. | Structure aligned with spec; correct labels; no fill/gradient. |
-| **STAGE B2** | Design tokens collection (OpenPencil variables): 8 color / 6 radius / 8 spacing / 3 typography; bind layers to variables (NO raw hex). | All layers bound to vars; no raw hex in system elements; collection created with 2 modes if dark mode. |
-| **STAGE B3** | High-fi: fills via vars; exact fonts + sizes; radius + effects; hero photo via §3.1 cascade; components (Button/Card) → `create_component`. | Variables bound; palette 100% from spec; photo >25k unique colors; WCAG AA; components created. |
+| **STAGE B2** | No existing token source: design tokens collection (OpenPencil variables): 8 color / 6 radius / 8 spacing / 3 typography; bind layers to variables (NO raw hex). Existing token source: **bind-only** — no new collection, bind layers to the existing tokens; record any missing token as a `new` row and stop for approval before extending the existing source. | All layers bound to vars; no raw hex in system elements; no token source: collection created with 2 modes if dark mode; existing source: 0 new collections, unbound count = 0. |
+| **STAGE B3** | High-fi: fills via vars; exact fonts + sizes; radius + effects; hero photo via §3.1 cascade; when an inventory is required, `create_component` only for `new` rows and add props/variants only for `extend` rows. Unlisted changes → STOP and amend the inventory. For greenfield, create the components specified in the approved spec. | Variables bound; palette 100% from spec; photo >25k unique colors; WCAG AA; inventory decisions match the delivered instances, variants and token bindings at a narrow and wide breakpoint; no parallel screens/modals. Greenfield: components match the approved spec. |
 | **STAGE B4** | Export dev-spec: `design_to_tokens(tailwind)` + PNG 2× screens + SVG components + 15-line `dev-spec.md` (1 for components / tokens / breakpoints). | Pasteable tailwind output; 2× 2560×1440 screen PNGs; SVG components with variables; 15-line dev-spec. |
 
 ---

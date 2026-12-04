@@ -506,7 +506,7 @@ Agent action: ask confirmation first.
 
 ## Alias: `/che-figma`
 
-**What it does:** Full design che: 3 modes. (A) Social Media: 6 creatives (Feed/Stories/Reels) + professional copy + IA generated images + 2× PNG export. (B) UI/UX Feature: wireframes → high-fidelity → dev-spec (exportable Tailwind tokens). (C) Atomic Design System: Tailwind tokens ↔ variables (Light/Dark mode) + 12 components (Button/Card/Input etc.) 4 variants + CSS/JSON/Tailwind export. Uses **local** `mcp_open-pencil` MCP (140+ tools equivalent to Figma desktop).
+**What it does:** Full design che: 3 modes. (A) Social Media: 6 creatives (Feed/Stories/Reels) + professional copy + IA generated images + 2× PNG export. (B) UI/UX Feature: wireframes → high-fidelity → dev-spec (exportable Tailwind tokens); in a project that already has a design system, the spec carries a reuse inventory (reuse / extend / new) and tokens are bind-only. (C) Atomic Design System: Tailwind tokens ↔ variables (Light/Dark mode) + 12 components (Button/Card/Input etc.) 4 variants + CSS/JSON/Tailwind export. Uses **local** `mcp_open-pencil` MCP (140+ tools equivalent to Figma desktop).
 **When to invoke:** You want professional production-ready designs right from here: social media creatives with copy, product screens, or an atomic design system synced with Tailwind.
 **Agent action (MANDATORY PREFLIGHT if parameters are missing):**
 1. Invoke **`che-social-ui-designer`** skill IMMEDIATELY.

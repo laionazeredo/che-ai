@@ -22,6 +22,8 @@ _THREE_REFS = (
     _CHE_HOME / "skills" / "che-social-ui-designer" / "references" / "backends" / "FIGMA.md",
 )
 
+_REUSE_INVENTORY = _CHE_HOME / "skills" / "che-social-ui-designer" / "references" / "REUSE_INVENTORY.md"
+
 
 def test_three_missing_references_exist() -> None:
     for ref in _THREE_REFS:
@@ -51,3 +53,46 @@ def test_openpencil_connector_targets_under_design() -> None:
     text = connector.read_text(encoding="utf-8")
     assert "design/<sub_product>/source/home.op" in text, "save_file target must be under design/<sub_product>/"
     assert "design/<sub_product>/exports/" in text, "export_svg target must be under design/<sub_product>/"
+
+
+def _mode_b_rows() -> dict[str, str]:
+    """MODE B stage table rows keyed by stage label (e.g. 'SPEC GATE-1', 'STAGE B2')."""
+    text = _SKILL.read_text(encoding="utf-8")
+    section = text.split("MODE B — UI/UX Feature Design", 1)[1].split("MODE C —", 1)[0]
+    rows = {}
+    for line in section.splitlines():
+        match = re.match(r"\|\s*\*\*(SPEC GATE-1|STAGE B\d)\*\*\s*\|", line)
+        if match:
+            rows[match.group(1)] = line
+    return rows
+
+
+def test_reuse_inventory_reference_exists_and_defines_decisions() -> None:
+    """The reuse inventory reference exists and names the three decisions and the rules for B2/B3."""
+    assert _REUSE_INVENTORY.is_file(), "missing references/REUSE_INVENTORY.md"
+    text = _REUSE_INVENTORY.read_text(encoding="utf-8")
+    for needle in ("reuse", "extend", "new", "Searched", "Bind-only", "STAGE B3"):
+        assert needle in text, f"REUSE_INVENTORY.md must mention {needle!r}"
+
+
+def test_mode_b_gate_requires_reuse_inventory_in_existing_design_system() -> None:
+    """GATE-1 cites the inventory; B2 is bind-only with an existing token source; B3 follows the inventory."""
+    rows = _mode_b_rows()
+    assert "references/REUSE_INVENTORY.md" in rows["SPEC GATE-1"]
+    assert "bind-only" in rows["STAGE B2"]
+    assert "new" in rows["STAGE B3"] and "inventory" in rows["STAGE B3"]
+
+
+def test_mode_b_greenfield_and_responsive_reuse_are_distinct() -> None:
+    """Greenfield remains runnable and inventory-backed design requires evidence."""
+    rows = _mode_b_rows()
+    assert "No existing token source" in rows["STAGE B2"]
+    assert "For greenfield, create the components specified in the approved spec" in rows["STAGE B3"]
+    assert "narrow and wide breakpoint" in rows["STAGE B3"]
+
+
+def test_reuse_inventory_packaged_copy_matches_source() -> None:
+    """The packaged skill and reference must not diverge from the main copy."""
+    mirror = _CHE_HOME / "paperclip" / "package"
+    for file in (_SKILL, _REUSE_INVENTORY):
+        assert file.read_bytes() == (mirror / file.relative_to(_CHE_HOME)).read_bytes()
