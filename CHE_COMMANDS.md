@@ -502,6 +502,11 @@ Agent action: ask confirmation first.
 
 ---
 
+## Product design skills
+
+- [`che-product-ux`](skills/che-product-ux/SKILL.md)
+- [`che-product-ui`](skills/che-product-ui/SKILL.md)
+
 ## `/che-design` <modo: A|B|C optional> [--path /abs/path/to/save.pen] [--palette #HEX1,#HEX2] [--tone "Tone of Voice"]
 
 ## Alias: `/che-figma`
