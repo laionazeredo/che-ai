@@ -591,6 +591,14 @@ ERROR_CATALOG: Dict[str, ErrorSpec] = dict(
         ),
         # ------------------------------------------------------------------ verifiable increment
         _spec(
+            "INCREMENT_NO_SOURCES",
+            "increment",
+            EXIT_USAGE,
+            "no sources to read.",
+            "An increment is assembled from at least one source — a ticket, a document or a note. "
+            "Provide one and try again.",
+        ),
+        _spec(
             "INCREMENT_INCOMPLETE",
             "increment",
             EXIT_USAGE,

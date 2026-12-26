@@ -638,6 +638,15 @@ def build_parser():
     inc_validate.add_argument("payload", nargs="?", default="{}", help="The intake as a JSON object.")
     inc_validate.add_argument("--json", dest="json_out", action="store_true", default=False, help="Machine output.")
 
+    inc_sources = inc_subs.add_parser(
+        "sources",
+        help="Fold several inputs into one acceptance contract, keeping provenance and conflicts.",
+    )
+    inc_sources.add_argument(
+        "payload", nargs="?", default="{}", help='The sources as a JSON object: {"sources": [...]}.'
+    )
+    inc_sources.add_argument("--json", dest="json_out", action="store_true", default=False, help="Machine output.")
+
     # WORKTREE MGMT SUBCOMMANDS (the only thing that binds a filesystem path) ====
     parser_wt = subparsers.add_parser("worktree", help="Bind a checkout to a project (~/<project>/worktrees/<name>/).")
     wt_subs = parser_wt.add_subparsers(dest="wt_cmd", required=True)
@@ -1558,7 +1567,7 @@ def main(argv=None):
 
         parser.error(f"Unknown manual-plan subcommand: {args.manual_plan_cmd}")
     if args.command == "increment":
-        from che_core.increment import parse_intake, validate_increment
+        from che_core.increment import collect_sources, parse_intake, validate_increment
 
         if args.increment_cmd == "validate":
             res = validate_increment(parse_intake(args.payload))
@@ -1576,6 +1585,21 @@ def main(argv=None):
                 for criterion in increment["criteria"]:
                     flag = "mandatory" if criterion["mandatory"] else "optional"
                     print(f"  - [{flag}] {criterion['id']}: {criterion['statement']}")
+            return
+
+        if args.increment_cmd == "sources":
+            res = collect_sources(parse_intake(args.payload))
+            if _wants_json(args):
+                _print_json(res)
+            else:
+                print(f"PASS · {len(res['contract'])} criteria · {len(res['conflicts'])} conflicts")
+                for criterion in res["contract"]:
+                    print(f"  - {criterion['id']}: {criterion['statement']} [{criterion['provider']}]")
+                for conflict in res["conflicts"]:
+                    providers = ", ".join(source["provider"] for source in conflict["sources"])
+                    print(f"  ! {conflict['id']}: conflicting statements from {providers}")
+                for excluded in res["excluded"]:
+                    print(f"  x {excluded['provider']}: {excluded['reason']}")
             return
 
         parser.error(f"Unknown increment subcommand: {args.increment_cmd}")

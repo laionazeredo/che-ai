@@ -15,7 +15,7 @@ import pytest
 
 from che_core.cli import main
 from che_core.diagnostics import CheError
-from che_core.increment import normalise_increment, validate_increment
+from che_core.increment import collect_sources, normalise_increment, validate_increment
 
 COMPLETE = {
     "project": "che-ai",
@@ -143,3 +143,98 @@ def test_the_cli_rejects_a_payload_that_is_not_json(capsys):
 
     assert exited.value.code == 2
     assert "is not valid JSON" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------------------------------
+# collect_sources — several inputs, one contract, provenance intact (F1)
+# ---------------------------------------------------------------------------------------------
+
+TICKET = {
+    "provider": "linear",
+    "version": "ENG-42",
+    "authority": "primary",
+    "criteria": [
+        {"id": "C-2", "statement": "the buyer sees the refund in the statement", "mandatory": True},
+        {"id": "C-1", "statement": "the API returns 200 with the refund id", "mandatory": True},
+    ],
+}
+BRIEF = {
+    "provider": "brief.md",
+    "version": "v3",
+    "authority": "secondary",
+    "criteria": [
+        {"id": "C-1", "statement": "the API returns 200 with the refund id", "mandatory": True},
+        {"id": "C-9", "statement": "the brief asks for an audit log", "mandatory": False},
+    ],
+}
+
+
+def _sources(*sources):
+    return {"sources": [json.loads(json.dumps(source)) for source in sources]}
+
+
+def test_two_sources_fold_equivalent_requirements_into_one_contract():
+    result = collect_sources(_sources(TICKET, BRIEF))
+
+    assert result["ok"] is True
+    assert [c["id"] for c in result["contract"]] == ["C-1", "C-2", "C-9"], "one row per id, ordered"
+    assert not result["conflicts"], "same statement for C-1 is not a conflict"
+
+
+def test_every_criterion_keeps_its_provider_version_and_authority():
+    result = collect_sources(_sources(TICKET, BRIEF))
+
+    by_id = {c["id"]: c for c in result["contract"]}
+    assert (by_id["C-1"]["provider"], by_id["C-1"]["version"], by_id["C-1"]["authority"]) == (
+        "linear",
+        "ENG-42",
+        "primary",
+    ), "the highest-authority source wins a shared id"
+    assert (by_id["C-9"]["provider"], by_id["C-9"]["authority"]) == ("brief.md", "secondary")
+
+
+def test_the_contract_is_the_same_whichever_order_the_sources_arrive_in():
+    forward = collect_sources(_sources(TICKET, BRIEF))
+    backward = collect_sources(_sources(BRIEF, TICKET))
+
+    assert forward["contract"] == backward["contract"]
+
+
+def test_a_conflicting_statement_is_listed_with_both_providers():
+    diverging = json.loads(json.dumps(BRIEF))
+    diverging["criteria"][0]["statement"] = "the API returns 201 with a location header"
+
+    result = collect_sources(_sources(TICKET, diverging))
+
+    assert [c["id"] for c in result["conflicts"]] == ["C-1"]
+    providers = {source["provider"] for source in result["conflicts"][0]["sources"]}
+    assert providers == {"linear", "brief.md"}
+    assert result["contract"][0]["provider"] == "linear", "the primary source still wins"
+
+
+def test_a_denied_source_is_excluded_and_never_filled_from_elsewhere():
+    denied = json.loads(json.dumps(BRIEF))
+    denied["status"] = "denied"
+    denied["reason"] = "product withdrew the audit requirement"
+
+    result = collect_sources(_sources(TICKET, denied))
+
+    assert [c["id"] for c in result["contract"]] == ["C-1", "C-2"], "C-9 from the denied source must not appear"
+    assert [(e["provider"], e["version"], e["reason"]) for e in result["excluded"]] == [
+        ("brief.md", "v3", "product withdrew the audit requirement")
+    ]
+
+
+def test_collect_sources_refuses_an_empty_source_list():
+    with pytest.raises(CheError) as raised:
+        collect_sources({"sources": []})
+
+    assert raised.value.code == "INCREMENT_NO_SOURCES"
+
+
+def test_the_cli_folds_sources_into_a_contract_as_json(capsys):
+    main(["increment", "sources", json.dumps(_sources(TICKET, BRIEF)), "--json"])
+
+    echoed = json.loads(capsys.readouterr().out)
+    assert echoed["ok"] is True
+    assert [c["id"] for c in echoed["contract"]] == ["C-1", "C-2", "C-9"]

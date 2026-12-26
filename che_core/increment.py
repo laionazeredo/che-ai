@@ -27,6 +27,10 @@ REQUIRED_INTAKE = ("project", "beneficiary", "outcome", "risk", "limits")
 REQUIRED_PROOF = ("method", "environment", "evidence")
 #: The keys a normalised criterion keeps; anything else is dropped from the echoed intake.
 CRITERION_KEYS = ("id", "statement", "mandatory", "method", "environment", "evidence")
+#: A source a denied status settles: its requirements are excluded, never filled from elsewhere.
+DENIED_STATUS = "denied"
+#: Lower rank wins a conflict; unknown authorities sink below the known two.
+AUTHORITY_RANK = {"primary": 0, "secondary": 1}
 
 
 def _as_list(value: Any) -> List[str]:
@@ -40,14 +44,10 @@ def _as_list(value: Any) -> List[str]:
     return [text for text in (str(item).strip() for item in items) if text]
 
 
-def normalise_increment(payload: Dict[str, Any]) -> Dict[str, Any]:
-    """Fill defaults and order the intake so the same intent always echoes the same shape.
-
-    PRE: ``payload`` is a mapping.
-    POST: returns a new dict; ``payload`` is not mutated. Criteria are ordered by id.
-    """
+def _normalise_criteria(raw_items: Any) -> List[Dict[str, Any]]:
+    """One shape for every criterion, ordered by id so the same input always echoes the same list."""
     criteria: List[Dict[str, Any]] = []
-    for raw in payload.get("criteria") or []:
+    for raw in raw_items or []:
         if not isinstance(raw, dict):
             continue
         criterion = {
@@ -59,7 +59,15 @@ def normalise_increment(payload: Dict[str, Any]) -> Dict[str, Any]:
             criterion[key] = str(raw.get(key) or "").strip()
         criteria.append(criterion)
     criteria.sort(key=lambda item: item["id"])
+    return criteria
 
+
+def normalise_increment(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Fill defaults and order the intake so the same intent always echoes the same shape.
+
+    PRE: ``payload`` is a mapping.
+    POST: returns a new dict; ``payload`` is not mutated. Criteria are ordered by id.
+    """
     return {
         "project": str(payload.get("project") or "").strip(),
         "beneficiary": str(payload.get("beneficiary") or "").strip(),
@@ -67,7 +75,7 @@ def normalise_increment(payload: Dict[str, Any]) -> Dict[str, Any]:
         "exclusions": _as_list(payload.get("exclusions")),
         "risk": str(payload.get("risk") or "").strip(),
         "limits": str(payload.get("limits") or "").strip(),
-        "criteria": criteria,
+        "criteria": _normalise_criteria(payload.get("criteria")),
     }
 
 
@@ -114,6 +122,85 @@ def validate_increment(payload: Dict[str, Any]) -> Dict[str, Any]:
         fail("INCREMENT_INCOMPLETE", fields=", ".join(incomplete))
 
     return {"ok": True, "increment": increment}
+
+
+# --- Scoped sources ----------------------------------------------------------
+
+
+def _normalise_source(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """One source with its provenance intact; a missing status is treated as accepted."""
+    return {
+        "provider": str(raw.get("provider") or "").strip(),
+        "version": str(raw.get("version") or "").strip(),
+        "authority": str(raw.get("authority") or "").strip(),
+        "status": str(raw.get("status") or "accepted").strip().lower(),
+        "reason": str(raw.get("reason") or "").strip(),
+        "criteria": _normalise_criteria(raw.get("criteria")),
+    }
+
+
+def _source_rank(source: Dict[str, Any]) -> tuple:
+    """A total order over sources: known authority first, then provider, then version."""
+    return (AUTHORITY_RANK.get(source["authority"], 99), source["provider"], source["version"])
+
+
+def collect_sources(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Normalise several inputs into one acceptance contract, keeping provenance and conflicts.
+
+    A denied source is excluded and contributes nothing: its requirements are never filled in from
+    another provider (AB-2). Equivalent requirements — same id and statement — collapse to one
+    criterion regardless of the order the sources arrive in.
+
+    PRE: ``payload`` carries a non-empty ``sources`` list of mappings.
+    POST: returns ``{"contract", "conflicts", "excluded"}``; deterministic for a given input set.
+    """
+    raw_sources = payload.get("sources")
+    if not isinstance(raw_sources, list) or not raw_sources:
+        fail("INCREMENT_NO_SOURCES")
+
+    sources = [_normalise_source(source) for source in raw_sources if isinstance(source, dict)]
+    excluded = [
+        {
+            "provider": source["provider"],
+            "version": source["version"],
+            "authority": source["authority"],
+            "reason": source["reason"] or "denied",
+        }
+        for source in sources
+        if source["status"] == DENIED_STATUS
+    ]
+    accepted = [source for source in sources if source["status"] != DENIED_STATUS]
+
+    claims: Dict[str, List[tuple]] = {}
+    for source in accepted:
+        for criterion in source["criteria"]:
+            claims.setdefault(criterion["id"], []).append((source, criterion))
+
+    contract: List[Dict[str, Any]] = []
+    conflicts: List[Dict[str, Any]] = []
+    for criterion_id in sorted(claims):
+        pairs = sorted(claims[criterion_id], key=lambda pair: _source_rank(pair[0]))
+        winner_source, winner = pairs[0]
+        contract.append(
+            {
+                **winner,
+                "provider": winner_source["provider"],
+                "version": winner_source["version"],
+                "authority": winner_source["authority"],
+            }
+        )
+        if len({criterion["statement"] for _, criterion in pairs}) > 1:
+            conflicts.append(
+                {
+                    "id": criterion_id,
+                    "sources": [
+                        {"provider": source["provider"], "statement": criterion["statement"]}
+                        for source, criterion in pairs
+                    ],
+                }
+            )
+
+    return {"ok": True, "contract": contract, "conflicts": conflicts, "excluded": excluded}
 
 
 def parse_intake(payload_s: str) -> Dict[str, Any]:
