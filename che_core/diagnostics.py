@@ -538,6 +538,21 @@ ERROR_CATALOG: Dict[str, ErrorSpec] = dict(
             "Decisions were not recorded. The filesystem store is the fallback.",
             retryable=True,
         ),
+        _spec(
+            "DECISION_REPORT_NOT_FOUND",
+            "persist",
+            EXIT_USAGE,
+            "no report at {path}.",
+            "The decision cites a report revision, so the report must exist before the row is written.",
+        ),
+        _spec(
+            "DECISION_REPORT_OTHER_PROJECT",
+            "persist",
+            EXIT_BOUNDARY,
+            "the report {path} is outside this worktree's storage ({root}).",
+            "A decision references only its own project's reports; a path from another project or the "
+            "repository is refused so the log stays project-scoped.",
+        ),
         # ------------------------------------------------------------------ test freeze
         _spec(
             "TEST_LOCK_NO_FILES",

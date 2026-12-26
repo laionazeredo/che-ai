@@ -167,6 +167,12 @@ COMMAND_SEMANTICS: Dict[str, Dict[str, Any]] = {
         "requires_bound_worktree": True,
         "output": "none",
     },
+    "decisions filter": {
+        "summary": "Read a worktree's decision history, narrowed by spec, event, date or keyword.",
+        "mutates": False,
+        "requires_bound_worktree": True,
+        "output": "json",
+    },
     "config": {
         "summary": "Set the session flags (languages, PT check) that skills read before writing.",
         "mutates": True,

@@ -294,6 +294,24 @@ def build_parser():
     parser_dec_app.add_argument("payload", nargs="?", default="{}")
     parser_dec_app.add_argument("--session-id", default=None)
     parser_dec_app.add_argument("--spec-id", default=None)
+    parser_dec_app.add_argument(
+        "--report",
+        default=None,
+        help="Path to the operational report this decision cites; its sha256 is recorded.",
+    )
+
+    # decisions (query)
+    parser_decisions = subparsers.add_parser("decisions", help="Read a worktree's decision history.")
+    decisions_subs = parser_decisions.add_subparsers(dest="decisions_cmd", required=True)
+    dec_filter = decisions_subs.add_parser("filter", help="Return decisions matching the given filters.")
+    dec_filter.add_argument("worktree_root")
+    dec_filter.add_argument("--spec", default=None)
+    dec_filter.add_argument("--event", default=None)
+    dec_filter.add_argument("--after", default=None)
+    dec_filter.add_argument("--before", default=None)
+    dec_filter.add_argument("--grep", default=None)
+    dec_filter.add_argument("--last", type=int, default=None)
+    dec_filter.add_argument("--json", dest="json_out", action="store_true", default=False, help="Machine output.")
 
     # config
     parser_config = subparsers.add_parser("config", help="Set session configuration flags.")
@@ -1087,14 +1105,44 @@ def main(argv=None):
         return
 
     if args.command == "decision_append":
+        payload = args.payload
+        if args.report:
+            from che_core.decisions import bind_report_reference
+
+            payload = bind_report_reference(args.worktree_root, payload, args.report)
         append_decision(
             args.worktree_root,
             args.event_type,
-            args.payload,
+            payload,
             session_id=args.session_id,
             spec_id=args.spec_id,
         )
         return
+
+    if args.command == "decisions":
+        from che_core.decisions import filter_decisions
+
+        if args.decisions_cmd == "filter":
+            matched = filter_decisions(
+                args.worktree_root,
+                spec=args.spec,
+                event=args.event,
+                after=args.after,
+                before=args.before,
+                grep=args.grep,
+                last=args.last,
+            )
+            if _wants_json(args):
+                _print_json({"ok": True, "count": len(matched), "decisions": matched})
+            else:
+                print(f"Match: {len(matched)} entries")
+                for entry in matched:
+                    report = (entry.get("data") or {}).get("report") or {}
+                    revision = f" · report {report.get('sha256', '')[:8]}" if report else ""
+                    print(f"* [{entry.get('ts', '')}] {entry.get('event', '')}{revision}")
+            return
+
+        parser.error(f"Unknown decisions subcommand: {args.decisions_cmd}")
 
     if args.command == "config":
         payload = {"flags": {}}

@@ -1,8 +1,11 @@
+import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from types import SimpleNamespace
+from typing import Any, Dict, List, Optional
 
+from che_core.decisions_query import load_entries, matches_filters
 from che_core.diagnostics import fail
 from che_core.paths import compute_paths
 from che_core.project_layout import append_line_atomic
@@ -89,3 +92,77 @@ def append_decision_jsonl(
         append_line_atomic(out_path, line)
     except ValueError as exc:
         fail("APPEND_FAILED", target=str(out_path), detail=str(exc))
+
+
+def _sha256(path: Path) -> str:
+    """The content hash of a report, so a decision names an immutable revision."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def resolve_report_reference(worktree_root: str, report_path: str) -> Dict[str, Any]:
+    """Describe a report as an immutable revision inside the bound worktree's storage.
+
+    PRE: ``worktree_root`` is bound; ``report_path`` names a file.
+    POST: returns ``{"path", "sha256", "bytes"}``. Raises ``DECISION_REPORT_NOT_FOUND``
+    when the file is absent, or ``DECISION_REPORT_OTHER_PROJECT`` (A-2) when it resolves
+    outside the worktree's storage — a decision never cites another project's report.
+    """
+    if not worktree_root:
+        fail("MISSING_WORKTREE_ROOT")
+
+    shared = Path(compute_paths(worktree_root, "decisions")["CHE_WORKSPACE_SHARED"]).resolve()
+
+    candidate = Path(report_path).expanduser()
+    if not candidate.is_absolute():
+        candidate = Path.cwd() / candidate
+    candidate = candidate.resolve()
+
+    if not candidate.is_file():
+        fail("DECISION_REPORT_NOT_FOUND", path=str(candidate))
+    if candidate != shared and shared not in candidate.parents:
+        fail("DECISION_REPORT_OTHER_PROJECT", path=str(candidate), root=str(shared))
+
+    return {"path": str(candidate), "sha256": _sha256(candidate), "bytes": candidate.stat().st_size}
+
+
+def bind_report_reference(worktree_root: str, payload_s: str, report_path: str) -> str:
+    """Return the decision payload with a ``report`` revision (path + sha256) merged in.
+
+    PRE: ``worktree_root`` is bound; ``payload_s`` is the caller's JSON payload.
+    POST: returns a JSON object string carrying the caller's data plus
+    ``report = {path, sha256, bytes}``; the boundary refusals of
+    :func:`resolve_report_reference` propagate.
+    """
+    reference = resolve_report_reference(worktree_root, report_path)
+    try:
+        payload = json.loads(payload_s)
+        if not isinstance(payload, dict):
+            payload = {"value": payload}
+    except Exception:
+        payload = {"raw": payload_s}
+    return json.dumps({**payload, "report": reference}, ensure_ascii=False, sort_keys=True)
+
+
+def filter_decisions(
+    worktree_root: str,
+    spec: Optional[str] = None,
+    event: Optional[str] = None,
+    after: Optional[str] = None,
+    before: Optional[str] = None,
+    grep: Optional[str] = None,
+    last: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    """Read a worktree's decision history, newest first, narrowed by the given filters.
+
+    PRE: ``worktree_root`` is bound.
+    POST: returns the matching records as loaded (including ``data.report``); the
+    transcript is never needed to read them back.
+    """
+    if not worktree_root:
+        fail("MISSING_WORKTREE_ROOT")
+
+    entries = load_entries(str(get_decisions_path(worktree_root)))
+    filters = SimpleNamespace(spec=spec, event=event, after=after, before=before, grep=grep)
+    matched = [entry for entry in entries if matches_filters(entry, filters)]
+    matched.sort(key=lambda entry: str(entry.get("ts", "")), reverse=True)
+    return matched[:last] if last else matched
