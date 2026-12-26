@@ -322,6 +322,7 @@ Check if user provided:
 - [ ] Goals / problem statement
 - [ ] Constraints (tech, time, architectural, business)
 - [ ] Acceptance Criteria (ACs) — prefer Given/When/Then format (auto-populate from SPEC §4 if available)
+- [ ] Verifiable increment intake — the project, beneficiary, outcome and, per mandatory criterion, its method, environment and expected evidence. Gate it with `che increment validate '<json>'`: an increment that cannot be checked is refused (`INCREMENT_UNVERIFIABLE`) before it runs.
 - [ ] Existing task list OR expects generation
 
 If **any** missing → **ASK user** with specific questions before proceeding.

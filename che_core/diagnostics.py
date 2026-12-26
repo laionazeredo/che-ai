@@ -589,6 +589,23 @@ ERROR_CATALOG: Dict[str, ErrorSpec] = dict(
             "test file {file} is not locked for {related_id}.",
             "Only a locked file can be re-locked; record it first with `che test-lock record`.",
         ),
+        # ------------------------------------------------------------------ verifiable increment
+        _spec(
+            "INCREMENT_INCOMPLETE",
+            "increment",
+            EXIT_USAGE,
+            "the increment intake is missing: {fields}",
+            "An increment must name its project, beneficiary, outcome, risk and limits, with at least "
+            "one criterion. Complete the intake and re-validate.",
+        ),
+        _spec(
+            "INCREMENT_UNVERIFIABLE",
+            "increment",
+            EXIT_USAGE,
+            "mandatory criteria without proof: {criteria}",
+            "Every mandatory criterion needs a method, an environment and the expected evidence. An "
+            "increment that cannot be checked is refused before it runs; complete the proof and try again.",
+        ),
         # ------------------------------------------------------------------ last resort
         _spec(
             "UNEXPECTED",

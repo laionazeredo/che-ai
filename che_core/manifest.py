@@ -389,6 +389,13 @@ COMMAND_SEMANTICS: Dict[str, Dict[str, Any]] = {
         "requires_bound_worktree": False,
         "output": "json",
     },
+    # --- verifiable increment ----------------------------------------------------
+    "increment validate": {
+        "summary": "Refuse an increment whose mandatory criterion has no method, environment or evidence.",
+        "mutates": False,
+        "requires_bound_worktree": False,
+        "output": "json",
+    },
     # --- test freeze -------------------------------------------------------------
     "test-lock record": {
         "summary": "Lock the test files a slice shipped, refusing to move a lock that already exists.",

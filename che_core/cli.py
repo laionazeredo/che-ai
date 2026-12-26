@@ -624,6 +624,20 @@ def build_parser():
     tl_authorize.add_argument("--reason", required=True, help="The user's own words for allowing the change.")
     tl_authorize.add_argument("--json", dest="json_out", action="store_true", default=False, help="Machine output.")
 
+    # VERIFIABLE INCREMENT CONTRACT =============================================
+    parser_inc = subparsers.add_parser(
+        "increment",
+        help="Validate and project a verifiable increment before it is executed.",
+    )
+    inc_subs = parser_inc.add_subparsers(dest="increment_cmd", required=True)
+
+    inc_validate = inc_subs.add_parser(
+        "validate",
+        help="Refuse an increment whose mandatory criterion has no method, environment or evidence.",
+    )
+    inc_validate.add_argument("payload", nargs="?", default="{}", help="The intake as a JSON object.")
+    inc_validate.add_argument("--json", dest="json_out", action="store_true", default=False, help="Machine output.")
+
     # WORKTREE MGMT SUBCOMMANDS (the only thing that binds a filesystem path) ====
     parser_wt = subparsers.add_parser("worktree", help="Bind a checkout to a project (~/<project>/worktrees/<name>/).")
     wt_subs = parser_wt.add_subparsers(dest="wt_cmd", required=True)
@@ -1543,6 +1557,28 @@ def main(argv=None):
             return
 
         parser.error(f"Unknown manual-plan subcommand: {args.manual_plan_cmd}")
+    if args.command == "increment":
+        from che_core.increment import parse_intake, validate_increment
+
+        if args.increment_cmd == "validate":
+            res = validate_increment(parse_intake(args.payload))
+            increment = res["increment"]
+            if _wants_json(args):
+                _print_json(res)
+            else:
+                mandatory = sum(1 for criterion in increment["criteria"] if criterion["mandatory"])
+                print(f"PASS · {increment['project']} · {len(increment['criteria'])} criteria ({mandatory} mandatory)")
+                print(f"  beneficiary: {increment['beneficiary']}")
+                print(f"  outcome: {increment['outcome']}")
+                print(f"  risk: {increment['risk']} · limits: {increment['limits']}")
+                if increment["exclusions"]:
+                    print(f"  exclusions: {', '.join(increment['exclusions'])}")
+                for criterion in increment["criteria"]:
+                    flag = "mandatory" if criterion["mandatory"] else "optional"
+                    print(f"  - [{flag}] {criterion['id']}: {criterion['statement']}")
+            return
+
+        parser.error(f"Unknown increment subcommand: {args.increment_cmd}")
     if args.command == "test-lock":
         from che_core.test_lock import authorize, record, verify
 
