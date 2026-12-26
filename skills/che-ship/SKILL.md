@@ -289,6 +289,8 @@ If user chooses B (override):
 
 **Purpose:** Last line of defence before real commit. **ON BY DEFAULT — ALWAYS runs, unless user passes justified EXPLICIT_OVERRIDE.** 3 speed/comprehensiveness profiles. NO more `--no-run-qa` flag.
 
+**Reusing a prior control:** a green from an earlier run may carry forward only while its evidence context is unchanged. Gate it with `che increment equivalence '<prior>' '<current>'` (criterion, revision, environment, policy, coverage): `reuse` lets you skip the re-run, `escalate` names the changed fields and forces a fresh check — a changed policy always escalates.
+
 **Profile resolution (non-negotiable precedence):**
 1. User passed `--skip-qa` in command → **REQUIRE user verbatim EXPLICIT_OVERRIDE** recorded in decisions.log. Without written override → **BLOCK SHIP NOW, ask user justification.**
 2. User passed `--qa=full` → **PROFILE_FULL** (everything, ~5-15min)

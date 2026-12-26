@@ -31,6 +31,8 @@ CRITERION_KEYS = ("id", "statement", "mandatory", "method", "environment", "evid
 DENIED_STATUS = "denied"
 #: Lower rank wins a conflict; unknown authorities sink below the known two.
 AUTHORITY_RANK = {"primary": 0, "secondary": 1}
+#: The evidence dimensions a prior control and the current one must share before a verdict is reused.
+EQUIVALENCE_FIELDS = ("criterion", "revision", "environment", "policy", "coverage")
 
 
 def _as_list(value: Any) -> List[str]:
@@ -201,6 +203,32 @@ def collect_sources(payload: Dict[str, Any]) -> Dict[str, Any]:
             )
 
     return {"ok": True, "contract": contract, "conflicts": conflicts, "excluded": excluded}
+
+
+# --- Evidence equivalence ----------------------------------------------------
+
+
+def _equivalence_context(payload: Dict[str, Any]) -> Dict[str, str]:
+    """The five evidence dimensions, trimmed; an absent dimension is the empty string."""
+    return {field: str(payload.get(field) or "").strip() for field in EQUIVALENCE_FIELDS}
+
+
+def evaluate_equivalence(prior: Dict[str, Any], current: Dict[str, Any]) -> Dict[str, Any]:
+    """Reuse a prior control only while every evidence dimension still matches.
+
+    A verdict carries authority over the context that produced it. Once the criterion, revision,
+    environment, policy or coverage moves, that authority is void: the change is named so the reviewer
+    escalates rather than trust a green that no longer applies (AB-3). A changed policy always
+    escalates because it alters what the check was permitted to do.
+
+    PRE: ``prior`` and ``current`` are two evidence contexts.
+    POST: returns ``{"ok": True, "verdict": "reuse", "changed": []}`` on an exact match, else
+    ``{"ok": True, "verdict": "escalate", "changed": [<differing fields in canonical order>]}``.
+    """
+    before = _equivalence_context(prior)
+    after = _equivalence_context(current)
+    changed = [field for field in EQUIVALENCE_FIELDS if before[field] != after[field]]
+    return {"ok": True, "verdict": "escalate" if changed else "reuse", "changed": changed}
 
 
 def parse_intake(payload_s: str) -> Dict[str, Any]:

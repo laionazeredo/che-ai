@@ -408,6 +408,12 @@ COMMAND_SEMANTICS: Dict[str, Dict[str, Any]] = {
         "requires_bound_worktree": False,
         "output": "json",
     },
+    "increment equivalence": {
+        "summary": "Reuse a prior control only when its evidence context is unchanged, else escalate.",
+        "mutates": False,
+        "requires_bound_worktree": False,
+        "output": "json",
+    },
     # --- test freeze -------------------------------------------------------------
     "test-lock record": {
         "summary": "Lock the test files a slice shipped, refusing to move a lock that already exists.",

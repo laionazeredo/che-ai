@@ -665,6 +665,14 @@ def build_parser():
     )
     inc_sources.add_argument("--json", dest="json_out", action="store_true", default=False, help="Machine output.")
 
+    inc_equiv = inc_subs.add_parser(
+        "equivalence",
+        help="Reuse a prior control only when its evidence context is unchanged, else escalate.",
+    )
+    inc_equiv.add_argument("prior", help="The earlier evidence context as a JSON object.")
+    inc_equiv.add_argument("current", help="The current evidence context as a JSON object.")
+    inc_equiv.add_argument("--json", dest="json_out", action="store_true", default=False, help="Machine output.")
+
     # WORKTREE MGMT SUBCOMMANDS (the only thing that binds a filesystem path) ====
     parser_wt = subparsers.add_parser("worktree", help="Bind a checkout to a project (~/<project>/worktrees/<name>/).")
     wt_subs = parser_wt.add_subparsers(dest="wt_cmd", required=True)
@@ -1615,7 +1623,7 @@ def main(argv=None):
 
         parser.error(f"Unknown manual-plan subcommand: {args.manual_plan_cmd}")
     if args.command == "increment":
-        from che_core.increment import collect_sources, parse_intake, validate_increment
+        from che_core.increment import collect_sources, evaluate_equivalence, parse_intake, validate_increment
 
         if args.increment_cmd == "validate":
             res = validate_increment(parse_intake(args.payload))
@@ -1648,6 +1656,16 @@ def main(argv=None):
                     print(f"  ! {conflict['id']}: conflicting statements from {providers}")
                 for excluded in res["excluded"]:
                     print(f"  x {excluded['provider']}: {excluded['reason']}")
+            return
+
+        if args.increment_cmd == "equivalence":
+            res = evaluate_equivalence(parse_intake(args.prior), parse_intake(args.current))
+            if _wants_json(args):
+                _print_json(res)
+            elif res["verdict"] == "reuse":
+                print("REUSE · the evidence context is unchanged")
+            else:
+                print(f"ESCALATE · changed: {', '.join(res['changed'])}")
             return
 
         parser.error(f"Unknown increment subcommand: {args.increment_cmd}")

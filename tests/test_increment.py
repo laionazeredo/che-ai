@@ -15,7 +15,12 @@ import pytest
 
 from che_core.cli import main
 from che_core.diagnostics import CheError
-from che_core.increment import collect_sources, normalise_increment, validate_increment
+from che_core.increment import (
+    collect_sources,
+    evaluate_equivalence,
+    normalise_increment,
+    validate_increment,
+)
 
 COMPLETE = {
     "project": "che-ai",
@@ -238,3 +243,64 @@ def test_the_cli_folds_sources_into_a_contract_as_json(capsys):
     echoed = json.loads(capsys.readouterr().out)
     assert echoed["ok"] is True
     assert [c["id"] for c in echoed["contract"]] == ["C-1", "C-2", "C-9"]
+
+
+# ---------------------------------------------------------------------------------------------
+# evaluate_equivalence — reuse only on an unchanged evidence context (F3)
+# ---------------------------------------------------------------------------------------------
+
+CONTEXT = {
+    "criterion": "C-1",
+    "revision": "9f2c1ab",
+    "environment": "preview",
+    "policy": "read-only",
+    "coverage": "refund path",
+}
+
+
+def _context(**overrides):
+    context = dict(CONTEXT)
+    context.update(overrides)
+    return context
+
+
+def test_an_unchanged_context_reuses_the_prior_control():
+    result = evaluate_equivalence(_context(), _context())
+
+    assert result["verdict"] == "reuse"
+    assert result["changed"] == []
+
+
+def test_a_revision_change_escalates_and_names_the_field():
+    result = evaluate_equivalence(_context(), _context(revision="0bead42"))
+
+    assert result["verdict"] == "escalate"
+    assert result["changed"] == ["revision"]
+
+
+def test_a_changed_policy_always_escalates():
+    result = evaluate_equivalence(_context(), _context(policy="read-write"))
+
+    assert result["verdict"] == "escalate"
+    assert result["changed"] == ["policy"]
+
+
+def test_several_changes_are_listed_in_canonical_order():
+    result = evaluate_equivalence(_context(), _context(environment="staging", coverage="refund and chargeback"))
+
+    assert result["changed"] == ["environment", "coverage"], "differs from EQUIVALENCE_FIELDS order"
+
+
+def test_a_change_in_one_dimension_does_not_reuse_a_matching_one():
+    prior = _context(criterion="C-2", revision="aaa")
+    current = _context(criterion="C-2", revision="bbb")
+
+    assert evaluate_equivalence(prior, current)["changed"] == ["revision"]
+
+
+def test_the_cli_reports_the_changed_fields_as_json(capsys):
+    main(["increment", "equivalence", json.dumps(_context()), json.dumps(_context(policy="read-write")), "--json"])
+
+    echoed = json.loads(capsys.readouterr().out)
+    assert echoed["verdict"] == "escalate"
+    assert echoed["changed"] == ["policy"]
