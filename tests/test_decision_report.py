@@ -117,3 +117,19 @@ def test_a_missing_report_is_refused(bound_worktree):
         bind_report_reference(str(repo), "{}", str(Path(paths["CHE_WORKSPACE_SHARED"]) / "reports" / "absent.md"))
 
     assert raised.value.code == "DECISION_REPORT_NOT_FOUND"
+
+
+# ---------------------------------------------------------------------------------------------
+# An explicit window is honoured, including the empty one (--last 0)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_last_zero_returns_no_entries(bound_worktree, capsys):
+    repo, _paths = bound_worktree
+    main(["decision_append", str(repo), "DECISION", json.dumps({"n": 1})])
+    main(["decision_append", str(repo), "DECISION", json.dumps({"n": 2})])
+    capsys.readouterr()
+
+    assert filter_decisions(str(repo), last=0) == []
+    assert len(filter_decisions(str(repo), last=1)) == 1
+    assert len(filter_decisions(str(repo))) == 2

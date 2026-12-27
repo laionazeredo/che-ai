@@ -237,6 +237,13 @@ def test_collect_sources_refuses_an_empty_source_list():
     assert raised.value.code == "INCREMENT_NO_SOURCES"
 
 
+def test_collect_sources_refuses_a_list_with_no_mapping():
+    with pytest.raises(CheError) as raised:
+        collect_sources({"sources": ["linear", 42]})
+
+    assert raised.value.code == "INCREMENT_NO_SOURCES"
+
+
 def test_the_cli_folds_sources_into_a_contract_as_json(capsys):
     main(["increment", "sources", json.dumps(_sources(TICKET, BRIEF)), "--json"])
 

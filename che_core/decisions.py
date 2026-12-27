@@ -165,4 +165,4 @@ def filter_decisions(
     filters = SimpleNamespace(spec=spec, event=event, after=after, before=before, grep=grep)
     matched = [entry for entry in entries if matches_filters(entry, filters)]
     matched.sort(key=lambda entry: str(entry.get("ts", "")), reverse=True)
-    return matched[:last] if last else matched
+    return matched[:last] if last is not None else matched

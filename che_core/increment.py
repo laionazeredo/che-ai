@@ -167,6 +167,8 @@ def collect_sources(payload: Dict[str, Any]) -> Dict[str, Any]:
         fail("INCREMENT_NO_SOURCES")
 
     sources = [_normalise_source(source) for source in raw_sources if isinstance(source, dict)]
+    if not sources:
+        fail("INCREMENT_NO_SOURCES")
     excluded = [
         {
             "provider": source["provider"],
