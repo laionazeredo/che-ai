@@ -29,5 +29,5 @@ The Che core must not depend directly on one IDE runtime.
 Use:
 
 - `CHE_HOME` for the Che installation root.
-- `${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-$SESSION_ID}}` for the effective session identifier.
+- `${CHE_SESSION_ID:-$SESSION_ID}` for the effective session identifier.
 - canonical contracts for generated artifact paths.

@@ -63,7 +63,7 @@ Checklist 100% filled BEFORE opening PR.
 | 1 | Conventional commit message `feat|fix|refactor|chore|docs|perf|ops(scope): <description>` in EN | |
 | 2 | All ACs in SPEC marked DELIVERED + evidence (green test link or Playwright screenshot) | |
 | 3 | Migrations: corresponding DOWN added if reversible, else justified in comment | |
-| 4 | New ENV vars: all declared in `.env.example` + zod parser in `@flockr/config` or equivalent | |
+| 4 | New ENV vars: all declared in `.env.example` + zod parser in `@acme/config` or equivalent | |
 | 5 | Gates G-ENG-1 and G-ENG-2 PASSED + report artifacts attached to PR description | |
 | 6 | Secrets / PATs / keys: `git diff --cached` confirms NO tracked secret | |
 | 7 | Local `typecheck` + `lint` command passes 100% clean before push | |

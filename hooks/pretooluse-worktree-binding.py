@@ -7,7 +7,7 @@ from pathlib import Path
 # Ensure che_core is in the python path.
 # Use the canonical CHE_HOME resolution cascade (env → ~/.che-ai → legacy ~/.trae).
 # Do this BEFORE importing anything from che_core so the helper itself lives in che_core.
-_che_home_candidate = os.environ.get("CHE_HOME") or os.environ.get("HARNESS_HOME")
+_che_home_candidate = os.environ.get("CHE_HOME")
 if _che_home_candidate:
     _che_home = Path(_che_home_candidate).expanduser().resolve()
 else:

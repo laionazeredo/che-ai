@@ -36,8 +36,8 @@ def test_export_without_db_produces_archive(tmp_path: Path):
     with tarfile.open(path_res, "r:gz") as tf:
         names = tf.getnames()
     assert any("architecture.md" in n for n in names)
-    # Without --include-db no database file is exported (the durable _db/README.txt
-    # is still part of the project, so the assertion targets the SQLite payload).
+    # Without --include-db no database file is exported. _db/ is created lazily
+    # (only when a database is written), so the assertion targets the SQLite payload.
     assert not any(n.lstrip("./").endswith(".sqlite") for n in names if n not in (".", "./"))
 
 

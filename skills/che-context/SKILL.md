@@ -28,7 +28,7 @@ Reuse rule: ticket collection follows `che-explain` §1.B; evidence ranking and 
 
 ```bash
 command -v che >/dev/null 2>&1 || { echo "❌ FATAL: 'che' CLI not found on PATH. exit 98"; exit 98; }
-SESSION_ID="${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-fallback-context-session}}"
+SESSION_ID="${CHE_SESSION_ID:-fallback-context-session}"
 eval "$(che compute_paths "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD")"
 che ensure_dirs "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD"
 ```
@@ -56,7 +56,7 @@ Normalise several sources into one acceptance contract before judging coherence 
 | # | Source | How | What to extract |
 | --- | --- | --- | --- |
 | 1 | **Ticket + comments** | MCP: issue body, ACs, status, labels, linked issues/PRs, attachments | The literal ask, acceptance criteria, decisions already taken in comments, who owns it |
-| 2 | **Project context** | `project_profile.md`, `architecture.md`, `product_context.md`, `roadmap.md` (Level 1.5 registry); `che knowledge show --project <slug>` | Stack, module map, domain glossary, conventions, roadmap phase this belongs to |
+| 2 | **Project context** | `project_profile.md`, `architecture.md`, `product_context.md`, `roadmap.md` (Level 1.5 registry); `che brain show --project <slug>` | Stack, module map, domain glossary, conventions, roadmap phase this belongs to |
 | 3 | **Repo docs** | `README`, `docs/`, ADRs, `CONTRIBUTING`, `.env.example` | Documented constraints, naming and review rules, env-var contract |
 | 4 | **Code reality** | `che-graph query` when an index exists, else `Grep`/`Glob` | Does it already exist (reuse over create)? Entry points, tests, migrations, config touched |
 | 5 | **Past decisions** | `decisions.log.jsonl` (`che search --scope=decisions`) + `docs/decisions.md` | Anything that forbids or pre-shapes the obvious solution |

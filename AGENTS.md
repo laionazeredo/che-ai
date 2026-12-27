@@ -12,7 +12,7 @@ This document defines the rules and architectural boundaries for **AI coding age
 
 > 🔴 **MANDATORY NOTICE for agents and humans — slash commands stay.**
 >
-> `/che-project`, `/che-worktree`, `/che-spec`, `/che-act`, `/che-ship`, `/che-review`, `/che-graph` **(built-in) plus community custom skills (examples: `/figma-pixel-check`, `/flockr-*`, `/my-company-*`) and every other in-IDE slash command are kept, maintained and continue to be the RECOMMENDED entry point for agentic / creative work inside Claude Code** (spec writing, implementation, reviews, PR gating — flows that require LLM reasoning).
+> `/che-project`, `/che-worktree`, `/che-spec`, `/che-act`, `/che-ship`, `/che-review`, `/che-graph` **(built-in) plus community custom skills (examples: `/figma-pixel-check`, `/my-company-*`) and every other in-IDE slash command are kept, maintained and continue to be the RECOMMENDED entry point for agentic / creative work inside Claude Code** (spec writing, implementation, reviews, PR gating — flows that require LLM reasoning).
 >
 > The `che-ai` / `che` terminal CLI **is NOT a replacement** — it is the **structural administrative sidecar** for team bootstrap, project admin, CI wiring, trash-safe removal, bulk listing/exporting, and offline structural operations. A normal team flow is **(1) `che project init` + `che worktree add` (terminal or CI setup) → (2) in-IDE `/che-spec` (inside Claude Code) → (3) `/che-act` → (4) `/che-ship`**. Not one or the other.
 
@@ -30,7 +30,7 @@ cd ~/.che-ai                      # Che config repo (canonical default, Sep 2026
                                   # $CHE_HOME env var always has top precedence.
 pipx install -e . --force          # user-isolated venv, ~/.local/bin/ on PATH
 which che        # → ~/.local/bin/che
-che --help       # 23 structural subcommand groups: project/worktree/config/task/state/rag/knowledge/export/import/eject/update/pixel/designer/capabilities/mcp + plumbing
+che --help       # 23 structural subcommand groups: project/worktree/config/task/state/rag/brain/export/import/eject/update/pixel/designer/capabilities/mcp + plumbing
 ```
 
 > 💻 **Platform Compatibility (installer fail-fast):** `scripts/install-che.sh` runs on **Linux + macOS POSIX bash/zsh shells**. Native Windows uses its counterpart, `scripts/install-che.ps1` (PowerShell 5.1+), which has the same contract — dry run by default, `-Apply` to write, per-item backup on `-Update` — and wires the Trae surface with symlinks when Developer Mode is enabled, otherwise junctions for directories and hardlinks for files. `install-che.sh` still exits with code 5 under PowerShell / CMD and points at that script; **WSL2 Ubuntu 22.04 LTS** remains fully supported for POSIX tooling.

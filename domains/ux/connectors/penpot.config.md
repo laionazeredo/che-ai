@@ -64,7 +64,7 @@ there is no diff tool at all — which is why the pixel gate does the comparing 
 
 - 100% open-source MPL-2.0 — no vendor lock-in, auditable.
 - Native **Design Tokens** support (no paid plugins).
-- One-line self-hosting via Docker: ideal for Flockr enterprise security policies.
+- One-line self-hosting via Docker: ideal for enterprise security policies.
 - Same abstraction as our `domains/ux/` = SAME profile.md / playbook.md / gates / templates. Only the
   connector changes. If it works for PenPot → it proves the Domain Layer is tool-agnostic — a claim this
   file exists to test, and the pixel gate's design side is the part of it still false.

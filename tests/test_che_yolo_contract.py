@@ -22,6 +22,9 @@ ANCHORS = {
         "che-yolo",
         "Approved SPEC",
         "gh auth status",
+        "che-context dossier",
+        "Mode B",
+        "--attach",
     ],
     SKILL: [
         "Approved SPEC",
@@ -35,11 +38,20 @@ ANCHORS = {
         "one vertical slice = one commit",
         "Never merges",
         "Windows and shell portability",
+        "che-context",
+        "YOLO_SPEC_AUTOGEN",
+        "--attach",
+        "MAX_REVIEW_ITERS",
+        "gh pr checks",
+        "no local path ever reaches GitHub",
+        "Never creates a release",
     ],
     ROUTER: [
         "`/che-yolo`",
         "`che-yolo`",
         "never merges",
+        "che-context dossier",
+        "--attach",
     ],
 }
 
@@ -58,6 +70,19 @@ def test_yolo_never_merges_or_force_pushes(relative: str) -> None:
     text = _read(relative).lower()
     assert "gh pr merge" not in text, f"{relative} must never merge the PR"
     assert "--force" not in text, f"{relative} must never force-push"
+
+
+def test_yolo_never_uses_a_release_for_evidence() -> None:
+    text = _read(SKILL).lower()
+    assert "gh release" not in text, "evidence must ride on `gh pr comment --attach`, not a release"
+    assert "releases/download" not in text, "evidence URLs must not point at release assets"
+
+
+def test_yolo_evidence_is_media_only() -> None:
+    text = _read(SKILL).lower()
+    assert "images and" in text and "videos only" in text, "must state --attach is images/videos only"
+    assert "cannot be attached" in text, "must state non-media files cannot be attached"
+    assert "zip/gz/tgz" not in text, "must not claim zip/gz/tgz can be attached"
 
 
 def test_yolo_skill_frontmatter_names_the_skill() -> None:

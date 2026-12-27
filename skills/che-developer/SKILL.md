@@ -33,11 +33,11 @@ NO che work asset (decisions, reports, QA evidence, summaries, locks, etc.) is w
 Execute EXACTLY these 4 steps (do not invent, do not skip):
 
 ```bash
-# 1. Resolve the `che` CLI (owns the 5-tier Che-home cascade: CHE_HOME → HARNESS_HOME → ~/.che-ai → legacy ~/.trae (iff CHE_RULES.md present) → ~/.che-ai fallback)
+# 1. Resolve the `che` CLI (owns the Che-home cascade: CHE_HOME → ~/.che-ai → legacy ~/.trae (iff CHE_RULES.md present) → ~/.che-ai fallback)
 command -v che >/dev/null 2>&1 || { echo "❌ FATAL: 'che' CLI not found on PATH. Cannot resolve the storage boundary. Aborting write."; exit 98; }
 
 # 2. If SESSION_ID not from SM: derive from env / registry
-SESSION_ID="${SESSION_ID:-${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-dev-$(date -u +%Y%m%d-%H%M%S)}}}"
+SESSION_ID="${SESSION_ID:-${CHE_SESSION_ID:-dev-$(date -u +%Y%m%d-%H%M%S)}}"
 
 # 3. Compute canonical paths ONCE + ensure base dirs
 eval "$(che compute_paths "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD")"
@@ -64,7 +64,7 @@ che assert_outside_worktree "$CHE_WORKSPACE_SHARED" "$WORKTREE_ROOT" --label "CH
 
 Run BEFORE touching ANY Glob/Grep/file-write/git command.
 
-1. **Level 1 Global Index (AUTHORITY):** Read `$CHE_REGISTRY_PATH`. Find LAST STATUS=BOUND entry using the effective session id (`"${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-${SESSION_ID:-}}}"`). Extract `WORKTREE_ROOT` from that entry. If NO entry: binding hasn't been made yet → ABORT. Ask: "No Level 1 binding for this session. Create it? (A = Select worktree now; B = Cancel task). NEVER write without binding created."
+1. **Level 1 Global Index (AUTHORITY):** Read `$CHE_REGISTRY_PATH`. Find LAST STATUS=BOUND entry using the effective session id (`"${CHE_SESSION_ID:-${SESSION_ID:-}}"`). Extract `WORKTREE_ROOT` from that entry. If NO entry: binding hasn't been made yet → ABORT. Ask: "No Level 1 binding for this session. Create it? (A = Select worktree now; B = Cancel task). NEVER write without binding created."
    - If found BOUND entry: confirm `WORKTREE_ROOT` from registry **MUST MATCH** the `WORKTREE_ROOT` passed by Scrum Master.
    - If MISMATCH → **ABORT.** Ask: "SM says worktree = X but Level 1 registry (GLOBAL) says BOUND_ROOT=Y. Switch binding first? (A = Switch per §19.3; B = Cancel task)." Never silent proceed.
 2. **Level 2 Detail File (informational only for Dev):** If Level 2 binding detail (resolved via `$CHE_LEVEL2_BINDING`) does NOT exist → SM preflight didn't create it properly. Warn & create now (append Level 1 if needed, but don't duplicate BOUND entries). Report discrepancy to SM via `che decision_append "$WORKTREE_ROOT" "BINDING_LEVEL2_MISSING" '{"task_id":"'"${TASK_ID:-?}"'"}'`. Decision log entries APPEND-SAFE via `che decision_append` (SINGLE shared file per worktree-slug via `$CHE_DECISIONS_PATH`, not one per task-id — DO NOT write manually).

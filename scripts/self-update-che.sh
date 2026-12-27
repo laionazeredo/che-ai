@@ -75,14 +75,12 @@ set -euo pipefail
 # ============================================================
 APPLY=0
 TARGET="${HOME}/.che-ai"
-# Backward-compat auto-detect (Sep 2026 rebrand: ~/.trae → ~/.che-ai).
+# Auto-detect (Sep 2026 rebrand: ~/.trae → ~/.che-ai).
 # Exact same logic as install-che.sh — see there for full rationale.
 # CHE_HOME env var has top precedence; if NOT set we try new default first,
 # then legacy valid checkout, then final new default (will fail existence check below).
 if [ -n "${CHE_HOME:-}" ]; then
   TARGET="${CHE_HOME}"
-elif [ -n "${HARNESS_HOME:-}" ]; then
-  TARGET="${HARNESS_HOME}"
 elif [ ! -e "$TARGET" ] && [ -f "${HOME}/.trae/CHE_RULES.md" ]; then
   TARGET="${HOME}/.trae"
 fi

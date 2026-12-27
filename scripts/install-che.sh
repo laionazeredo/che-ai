@@ -69,7 +69,7 @@
 #               tsconfig.json, hooks.json, pyproject.toml, .gitignore.
 #   Directories: che_core/, commands/, contracts/, skills/, hooks/, scripts/,
 #                permission/, tests/, docs/.
-#   NOTE: hooks.json is a TEMPLATE holding the __HARNESS_TARGET__ placeholder.
+#   NOTE: hooks.json is a TEMPLATE holding the __CHE_TARGET__ placeholder.
 #         Each IDE surface renders its own copy (see adapters/*/install.sh).
 #
 # ABSOLUTE BLACKLIST (what the script NEVER copies, NEVER deletes, NEVER touches):
@@ -607,7 +607,7 @@ else
   echo "  4. CLI   : che --help   (or che-ai --help)"
   echo "  5. IDE slash-commands (/che-project, /che-worktree, /che-spec, /che-act,"
   echo "     /che-ship, /che-review, [examples of community custom skills:"
-  echo "     /figma-pixel-check, /flockr-*, /my-company-*, etc.])"
+  echo "     /figma-pixel-check, /my-company-*, etc.])"
   echo "     → CONTINUE TO EXIST inside the IDE as the primary path for agentic/creative work."
   echo "     They are NOT removed or deprecated — the terminal CLI is the structural administrative sidecar."
   if [ "$UPDATE" -eq 1 ]; then

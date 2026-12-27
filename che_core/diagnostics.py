@@ -271,6 +271,13 @@ ERROR_CATALOG: Dict[str, ErrorSpec] = dict(
             "Run the --dry-run first, review the plan, then re-run with --no-dry-run --confirm.",
         ),
         _spec(
+            "INVALID_RETENTION_DAYS",
+            "arguments",
+            EXIT_USAGE,
+            "--older-than must be a positive number of days (got {value}).",
+            "A zero or negative window would retire every session (or purge all trash) at once.",
+        ),
+        _spec(
             "REFUSED_UNMANAGED_DIRECTORY",
             "arguments",
             EXIT_USAGE,
@@ -460,16 +467,17 @@ ERROR_CATALOG: Dict[str, ErrorSpec] = dict(
             "{path}: not a usable theme — {detail}",
             "A proposed theme is JSON with a `colors` map of #RRGGBB values.",
         ),
-        # ------------------------------------------------------------------ knowledge
+        # ------------------------------------------------------------------ brain
         _spec(
-            "KNOWLEDGE_INPUT_INVALID",
+            "BRAIN_INPUT_INVALID",
             "input",
             EXIT_USAGE,
             "{detail}",
-            "A change set is a JSON object with `glossary` and/or `conventions` lists of operations.",
+            "A note needs non-empty text; a change set is a JSON object with `glossary` and/or "
+            "`conventions` lists of operations.",
         ),
         _spec(
-            "KNOWLEDGE_CONFLICT",
+            "BRAIN_CONFLICT",
             "input",
             EXIT_USAGE,
             "{detail}",
@@ -506,6 +514,14 @@ ERROR_CATALOG: Dict[str, ErrorSpec] = dict(
             EXIT_USAGE,
             "Che planning artifacts are tracked in the user repository: {files}",
             "These files belong outside the repository; committing them pollutes every PR.",
+        ),
+        _spec(
+            "REPO_INSIDE_STORAGE_ROOT",
+            "boundary",
+            EXIT_BOUNDARY,
+            "{path} lives inside the Che storage root ({root}); a repository is not storage.",
+            "Point the command at the real checkout, outside the storage root. A repo bound from "
+            "storage welds the two trees together — a git clean there would flush Che's own data.",
         ),
         # ------------------------------------------------------------------ persistence
         _spec(

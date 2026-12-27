@@ -60,10 +60,10 @@ Depth is a **rendering flag**, never a separate flow. Resolve the input once (§
 ### 1.0 Preflight (ALL inputs — run before any write)
 
 ```bash
-# The `che` CLI owns the 5-tier Che-home cascade (CHE_HOME → HARNESS_HOME
+# The `che` CLI owns the Che-home cascade (CHE_HOME
 # → ~/.che-ai → legacy ~/.trae iff CHE_RULES.md exists → ~/.che-ai fallback).
 command -v che >/dev/null 2>&1 || { echo "❌ FATAL: 'che' CLI not found on PATH. Zero writes without storage boundary. exit 98"; exit 98; }
-SESSION_ID="${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-fallback-explain-session}}"
+SESSION_ID="${CHE_SESSION_ID:-fallback-explain-session}"
 if [ -n "${WORKTREE_ROOT:-}" ] && [ -d "$WORKTREE_ROOT" ]; then
   eval "$(che compute_paths "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD")"
   che ensure_dirs "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD"

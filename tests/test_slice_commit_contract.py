@@ -2,8 +2,7 @@
 
 1 vertical slice = 1 commit is a process rule: if the anchors disappear nothing fails at runtime, the
 commits drift back into a single ship-time batch and the per-slice human gate silently vanishes. These
-assertions pin the contract across che-act, che-developer, che-ship, the envelope template and the
-Paperclip mirror.
+assertions pin the contract across che-act, che-developer, che-ship and the envelope template.
 """
 
 from __future__ import annotations
@@ -43,8 +42,6 @@ ANCHORS = {
 #: Files that must keep the slice-commit rule wired into their decision point.
 WIRING = {
     "CHE_RULES.md": "never re-grouped or squashed",
-    "paperclip/package/skills/che-act/SKILL.md": "SLICE REVIEW REPORT",
-    "paperclip/package/skills/che-developer/SKILL.md": "SLICE_COMMIT",
 }
 
 

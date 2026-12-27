@@ -37,7 +37,7 @@ This skill **authors** the plan. It never runs a test and never issues a verdict
 
 ```bash
 command -v che >/dev/null 2>&1 || { echo "❌ FATAL: 'che' CLI not found on PATH. Zero writes allowed. exit 98"; exit 98; }
-SESSION_ID="${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-fallback-manual-plan-session}}"
+SESSION_ID="${CHE_SESSION_ID:-fallback-manual-plan-session}"
 eval "$(che compute_paths "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD")"
 che ensure_dirs "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD"
 ```

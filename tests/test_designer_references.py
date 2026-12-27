@@ -91,13 +91,6 @@ def test_mode_b_greenfield_and_responsive_reuse_are_distinct() -> None:
     assert "narrow and wide breakpoint" in rows["STAGE B3"]
 
 
-def test_reuse_inventory_packaged_copy_matches_source() -> None:
-    """The packaged skill and reference must not diverge from the main copy."""
-    mirror = _CHE_HOME / "paperclip" / "package"
-    for file in (_SKILL, _REUSE_INVENTORY):
-        assert file.read_bytes() == (mirror / file.relative_to(_CHE_HOME)).read_bytes()
-
-
 def test_reuse_inventory_guards_its_write_paths() -> None:
     """Documentation regression; does not execute a design backend."""
     rules = _REUSE_INVENTORY.read_text(encoding="utf-8")

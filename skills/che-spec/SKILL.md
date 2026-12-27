@@ -10,12 +10,12 @@ description: "Generate or validate a Che Execution Specification (SPEC). 5 input
 > - Path resolution (WORKSPACE_NAME, WORKTREE_SLUG, CHE_WORKSPACE_SHARED, CHE_SESSION_DIR): `che` CLI — `eval "$(che compute_paths WT SID --cwd "$PWD")"`
 > - 2-LEVEL worktree binding (Level1 registry, Level2 sessions dir): engineering-contracts §19
 
-## §K PROJECT KNOWLEDGE STEP (planning — consume + propose)
+## §K PROJECT BRAIN STEP (planning — consume + propose)
 
-Ask: **any new term, or any term to update or remove?** Load with `che knowledge show --project <slug>`;
+Ask: **any new term, or any term to update or remove?** Load with `che brain show --project <slug>`;
 if nothing exists, this is a **no-op** — skip it. Propose changes with
-`che knowledge apply --ops @ops.json` (dry-run), show the diff, and gate on **keep / alter / revert**
-before `--no-dry-run --confirm`. Never hand-edit the documents. Full contract: `che-knowledge` skill §6.
+`che brain apply --ops @ops.json` (dry-run), show the diff, and gate on **keep / alter / revert**
+before `--no-dry-run --confirm`. Never hand-edit the documents. Full contract: `che-brain` skill §7.
 
 Produces **1 file per feature/bug/refactor:** a compact, agent-optimised spec (~60–120 lines, 7 sections). Replaces project-specific legacy PRD artifacts. Gate before scope capture in `/che-act` and standalone runnable via `/che-spec`.
 
@@ -40,7 +40,7 @@ Fail if any step fails. Stop before proceeding with user.
 0. **Constitution check:** read `~/.che-workspaces/<project-slug>/constitution.md` when it exists
    (`che project init` writes it). It is project-local and narrows the generic defaults; it never
    overrides the hard floor (security/PII, storage boundary, worktree binding).
-1. **Binding check:** Read `$CHE_REGISTRY_PATH`, find LAST entry with the effective session id (`"${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-${SESSION_ID:-}}}"`) + `STATUS=BOUND`. If missing AND user did not provide `--worktree` → ASK for absolute worktree, perform full §19 binding (Level1 append + Level2 write + FRIENDLY_NAME prompt).
+1. **Binding check:** Read `$CHE_REGISTRY_PATH`, find LAST entry with the effective session id (`"${CHE_SESSION_ID:-${SESSION_ID:-}}"`) + `STATUS=BOUND`. If missing AND user did not provide `--worktree` → ASK for absolute worktree, perform full §19 binding (Level1 append + Level2 write + FRIENDLY_NAME prompt).
 2. **Paths:**
    ```bash
    command -v che >/dev/null 2>&1 || { echo "❌ FATAL: 'che' CLI not found on PATH. Aborting."; exit 98; }
@@ -192,7 +192,7 @@ roadmap_phase: <PHASE_ID_IN_ROADMAP.MD> # Link to the strategic roadmap phase
 ticket_ref: <"FLO-745" or "NONE">
 worktree_root: <absolute-path>
 change_class: feature|bug|refactor|perf|ops
-domain: engineering                  # accepted values: engineering | product | ux | devops | copywriting | social | seo-analytics
+domain: engineering                  # accepted values: business | product | design | engineering | devops | copywriting | social | seo-analytics
                                       # default = engineering (total backward compat with old specs/sessions/skills without this field)
                                       # if != engineering → SM §0.3 auto-loads domains/<domain>/profile.md + playbook.md
                                       # if != engineering → ship §0.9.5 executes mandatory playbook gates

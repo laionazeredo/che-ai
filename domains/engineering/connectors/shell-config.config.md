@@ -9,7 +9,7 @@ Groups command-line tools used throughout the engineering pipeline. Each tool ha
 ## 2.1 Package Managers (Corepack preferred)
 | Tool | Pattern | Notes |
 |---|---|---|
-| **pnpm** via Corepack | `corepack pnpm <command>` | Flockr monorepo default. NOT `npm`. NOT `yarn`. |
+| **pnpm** via Corepack | `corepack pnpm <command>` | Monorepo default. NOT `npm`. NOT `yarn`. |
 | pnpm install | `corepack pnpm install --frozen-lockfile` (CI) / no frozen lockfile local | frozen lockfile = 0 CI surprises |
 | Run Nx monorepo target | `corepack pnpm nx run <pkg>:<target> --tui false` | `--tui false` mandatory in CI / scripts (non-colored TTY output breaks parsing) |
 | **cargo** Rust | `cargo build --release` / `cargo test` | — |

@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from che_core.diagnostics import fail
 from che_core.paths import compute_paths
+from che_core.project_layout import ensure_db_dir
 from che_core.task_graph import parse_task_graph
 
 
@@ -131,6 +132,7 @@ def _parse_spec_frontmatter(path: Path, spec_id: str, body: str) -> Tuple[str, s
 def rebuild_state_index(worktree_root: str) -> Dict[str, Any]:
     paths = compute_paths(worktree_root, "state-rebuild")
     db_path = _get_state_db_path(paths=paths)
+    ensure_db_dir(db_path.parent)
     conn = _connect(db_path)
     try:
         _ensure_schema(conn)
@@ -262,9 +264,9 @@ def rebuild_state_index(worktree_root: str) -> Dict[str, Any]:
                         print(f"[state-store rebuild] spec {md_file} error: {exc}", file=sys.stderr)
                         counts["errors"] += 1
 
-            from che_core.paths import get_che_home
+            from che_core.registry import get_registry_path
 
-            bindings_path = get_che_home() / "bindings" / "registry.jsonl"
+            bindings_path = get_registry_path()
             if bindings_path.exists():
                 with open(bindings_path, "r", encoding="utf-8") as f:
                     for ln in f:

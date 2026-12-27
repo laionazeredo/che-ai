@@ -19,7 +19,7 @@ Persona: **merge-conflict-resolver.** Maintains KISS/YAGNI + minimum blast-radiu
 
 Run BEFORE any git operation.
 
-1. Read Level 1 Global Index `$CHE_REGISTRY_PATH`. LAST STATUS=BOUND for the effective session id from `${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-$SESSION_ID}}` → WORKTREE_ROOT.
+1. Read Level 1 Global Index `$CHE_REGISTRY_PATH`. LAST STATUS=BOUND for the effective session id from `${CHE_SESSION_ID:-$SESSION_ID}` → WORKTREE_ROOT.
 2. If user passed `--worktree <path>` AND mismatch with Level 1 → **BLOCK.** 3 user options:
    - A = temporarily override binding to `<path>`;
    - B = switch binding first (§19.3 re-bind chain);
@@ -139,10 +139,10 @@ For EACH resolved hunk, append 1 `MERGE_RESOLVE` entry to `decisions.log.jsonl` 
 2. `git status --short`: no `UU AA DD AU UA DU UD` status should remain.
 3. **🔴 STORAGE PREFLIGHT (§20 MORATORIUM) + build paths BEFORE writing report:**
    ```bash
-   # Resolve the `che` CLI — it owns the 5-tier Che-home cascade (CHE_HOME → HARNESS_HOME
+   # Resolve the `che` CLI — it owns the Che-home cascade (CHE_HOME
    # → ~/.che-ai → legacy ~/.trae iff CHE_RULES.md exists → ~/.che-ai fallback).
    command -v che >/dev/null 2>&1 || { echo "❌ FATAL: 'che' CLI not found on PATH. HARD STOP without storage boundary. exit 98"; exit 98; }
-   SESSION_ID="${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-fallback-merge-session}}"
+   SESSION_ID="${CHE_SESSION_ID:-fallback-merge-session}"
    if [ -n "${WORKTREE_ROOT:-}" ] && [ -d "$WORKTREE_ROOT" ]; then
      eval "$(che compute_paths "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD")"
      che ensure_dirs "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD"

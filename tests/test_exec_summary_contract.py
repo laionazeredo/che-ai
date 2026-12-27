@@ -69,8 +69,3 @@ def test_approval_shows_the_summary_not_the_full_draft() -> None:
     spec = _read(SPEC)
 
     assert "Show ONLY the §0 EXECUTIVE SUMMARY" in spec
-
-
-def test_paperclip_package_mirrors_the_summary() -> None:
-    assert "## Plan at a glance" in _read("paperclip/package/skills/che-act/SKILL.md")
-    assert "DERIVED never authoritative" in _read("paperclip/package/skills/che-spec/SKILL.md")

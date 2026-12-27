@@ -12,10 +12,10 @@
 
 | Env | Default | Valid Values | Purpose |
 |-----|---------|--------------|---------|
-| `CHE_WORKSPACES_ROOT` | `$HOME/.che-workspaces` | Any existing absolute path with write permission | **Root of EVERYTHING** (projects, `.state/`, `.trash/`). The legacy `HARNESS_SESSIONS_ROOT` is honoured as a fallback name, and the pre-2026 `$HOME/code/harness-sessions` tree is reused only while it is the only one present. |
+| `CHE_WORKSPACES_ROOT` | `$HOME/.che-workspaces` | Any existing absolute path with write permission | **Root of EVERYTHING** (projects, `.state/`, `.trash/`). |
 | `CHE_HOME` | `$HOME/.che-ai` | Any absolute path with `skills/` + `contracts/` + `commands/` + `domains/` | **Config repo** root (skills, rules, commands). Never mixed with `CHE_WORKSPACES_ROOT` (user data). Legacy `$HOME/.trae` is honoured only while it still contains `CHE_RULES.md`. |
 | `CHE_HOST_IDE` | `trae` | `trae`, `codex`, `cursor`, `claude-code`, `opencode` | Agnostic IDE host identifier. Future adapters in `adapters/<host_ide>/`. |
-| `CHE_SESSION_ID` | (3-level fallback: `CHE_SESSION_ID` → `HARNESS_SESSION_ID` → `SESSION_ID` → `slug-safe-date`) | UUID / slug-safe session id | Agent session UNIQUE identifier. It names the ephemeral session folder, **not** a folder inside the worktree. |
+| `CHE_SESSION_ID` | (fallback: `CHE_SESSION_ID` → `SESSION_ID` → `slug-safe-date`) | UUID / slug-safe session id | Agent session UNIQUE identifier. It names the ephemeral session folder, **not** a folder inside the worktree. |
 
 ---
 

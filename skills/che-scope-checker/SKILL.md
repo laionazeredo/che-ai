@@ -20,7 +20,7 @@ Auditor persona with **2 mutually exclusive modes** (choose EXACTLY 1). **Always
 
 Run BEFORE deciding the mode.
 
-1. **Read Level 1 Global Index FIRST:** Read `$CHE_REGISTRY_PATH`. Find LAST `STATUS=BOUND` entry using the effective session id from `${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-$SESSION_ID}}`. Use its `WORKTREE_ROOT` as the default session.
+1. **Read Level 1 Global Index FIRST:** Read `$CHE_REGISTRY_PATH`. Find LAST `STATUS=BOUND` entry using the effective session id from `${CHE_SESSION_ID:-$SESSION_ID}`. Use its `WORKTREE_ROOT` as the default session.
 2. **Mode B mismatch check:** user passed `--worktree <path>` AND Level 1 registry WORKTREE_ROOT exists AND is DIFFERENT → BLOCK. Ask: "Scope check requested in `<path>` but Level 1 global registry BOUND in `<y>`. Options: (A) use `<path>` and override binding temporarily for this audit, (B) switch binding first, (C) cancel audit." **NEVER silent override.**
 3. **Mode A PR URL binding conflict:** PR branch = worktree branch of an existing binding and user also passed `--worktree` pointing elsewhere → BLOCK. Ask which is the target.
 
@@ -633,11 +633,11 @@ Verdict =                                                              # thresho
 
 Run EXACTLY this block BEFORE constructing any path:
 ```bash
-# Resolve the `che` CLI — it owns the 5-tier Che-home cascade (CHE_HOME → HARNESS_HOME
+# Resolve the `che` CLI — it owns the Che-home cascade (CHE_HOME
 # → ~/.che-ai → legacy ~/.trae iff CHE_RULES.md exists → ~/.che-ai fallback), identical
 # to che_core/paths.py resolve_che_home. Skills MUST NOT reimplement this in bash.
 command -v che >/dev/null 2>&1 || { echo "❌ FATAL: 'che' CLI not found on PATH. Zero writes without storage boundary. exit 98"; exit 98; }
-SESSION_ID="${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-fallback-scope-session}}"
+SESSION_ID="${CHE_SESSION_ID:-fallback-scope-session}"
 if [ -n "${WORKTREE_ROOT:-}" ] && [ -d "$WORKTREE_ROOT" ]; then
   eval "$(che compute_paths "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD")"
   che ensure_dirs "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD"

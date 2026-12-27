@@ -18,8 +18,8 @@ Meanwhile the sibling `curate` pipeline already exposes `capabilities --json` an
 instructs agents to "always call this first" — so the pattern is established in this ecosystem, and
 Che is the one that lacks it.
 
-ADR-0001 established that Che can run inside other harnesses (Paperclip). MCP-capable harnesses are
-another such host, and they need the same thing in a different shape: a tool list with typed inputs.
+Che can also run inside other harnesses, not only its own IDE. MCP-capable harnesses are one such
+host, and they need the same thing in a different shape: a tool list with typed inputs.
 
 ## Decision
 

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from che_core.paths import compute_paths
+from che_core.project_layout import ensure_db_dir
 
 RAG_DB_FILENAME = "che_rag.sqlite"
 
@@ -370,7 +371,7 @@ def build_rag_index(
 
     paths = compute_paths(worktree_root, "rag-build-index")
     db_path = _get_rag_db_path(paths=paths)
-    db_path.parent.mkdir(parents=True, exist_ok=True)
+    ensure_db_dir(db_path.parent)
 
     conn = sqlite3.connect(str(db_path))
     conn.row_factory = sqlite3.Row

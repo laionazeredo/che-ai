@@ -155,7 +155,7 @@ $CHE_WORKSPACES_ROOT
    ├─ project_profile.md                ←   Stack, onboarding, key contacts.
    ├─ product_context.md                ←   Intent, personas, constraints.
    ├─ roadmap.md                        ←   Outcomes, timeline, priorities.
-   ├─ glossary.md                       ←   Project vocabulary (`/che-knowledge`).
+   ├─ glossary.md                       ←   Project vocabulary (`/che-brain`).
    ├─ roles/index.md                    ←   Who (human or agent) plays what role.
    ├─ registry.jsonl                    ←   Append-only bindings/flags stream.
    ├─ _db/                              ←   Shared blobs: SQLite DBs, CSVs.
@@ -188,7 +188,7 @@ $CHE_WORKSPACES_ROOT
 | Level | Who writes            | Who reads                     | Mutable?  | Backed up? |
 | :---- | :-------------------- | :---------------------------- | :-------- | :--------- |
 | L1 State (`.state/`) | CLI + hooks | Every command (binding resolution) | Append-only | ✅ Yes |
-| L2 Project (`<slug>/`) | Humans + `/che-spec` + `/che-knowledge` | Every skill, every agent | Rare | ✅ Yes |
+| L2 Project (`<slug>/`) | Humans + `/che-spec` + `/che-brain` | Every skill, every agent | Rare | ✅ Yes |
 | L3 Worktree (`worktrees/<wt>/`) | CLI + agent skills | Every agent, every human | Often | ✅ Yes |
 | L4 Session (`.sessions/<id>/`) | Exactly one agent | That agent + `/che-act` dispatcher | Append-only | ⚠️ Optional |
 

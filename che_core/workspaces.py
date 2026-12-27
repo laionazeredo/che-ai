@@ -9,19 +9,24 @@ folder.
 """
 
 import json
+import os
 import shutil
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from che_core.diagnostics import fail
-from che_core.paths import _slugify, get_workspaces_root
+from che_core.paths import _slugify
 from che_core.project_layout import (
     DOMAIN_SLUGS,
-    get_db_dir,
+    PROJECT_DOCS,
+    assert_outside_storage_root,
     get_project_dir,
     get_roles_dir,
+    get_state_dir,
     get_trash_dir,
+    get_workspaces_root,
     git_origin,
     is_git_repo,
     normalise_domain,
@@ -190,23 +195,6 @@ PRODUCT_CONTEXT_MD_TEMPLATE = """# Product Context — {project_slug}
 """
 
 
-DB_README_TXT = """SQLite files managed by Che (FTS5 state store + RAG vector store).
-
-THIS FOLDER IS PROJECT-DURABLE: it survives branch / worktree switches within the same project.
-
-- che_state.sqlite  → FTS5 full-text index over decisions.log + task_graph + specs + envelopes.
-                    SSOT is the filesystem (project docs + worktree shared docs).
-                    Rebuildable at any time: `che state rebuild-index --worktree-root <path>`.
-
-- che_rag.sqlite    → (optional) RAG embeddings vector store (sqlite-vec).
-                    Rebuildable at any time: `che rag build-index <path> --provider=none`.
-
-Portability rules:
-  Export by default DOES NOT include databases. To include: `che export <path> <out> --include-db`.
-  Default limit 250MB for the sum of both; above: generates a SKIPPED.txt file in this folder.
-"""
-
-
 def _timestamp() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -300,10 +288,10 @@ def init_project(
       - ``slug`` is an explicit valid slug (never inferred from ambient state).
       - ``repo_path`` is a directory inside a git working tree.
 
-    Postcondition: ``~/.che-workspaces/<slug>/`` holds one folder per canonical
-    domain plus ``worktrees/``, ``_db/`` and ``roles/``; the durable project docs
-    exist; the project registry has a ``PROJECT_INIT`` entry. Idempotent — existing
-    documents are never overwritten.
+    Postcondition: ``~/.che-workspaces/<slug>/`` holds the durable project docs and
+    a ``roles/index.md``; domain folders, ``_db/`` and ``worktrees/`` are created
+    **lazily** on first use. The project registry has a ``PROJECT_INIT`` entry.
+    Idempotent — existing documents are never overwritten.
     """
     if not repo_path:
         fail("MISSING_REPO_PATH")
@@ -321,6 +309,8 @@ def init_project(
     repo = Path(repo_path).expanduser().resolve()
     if not repo.is_dir():
         fail("NOT_A_DIRECTORY", path=repo)
+
+    assert_outside_storage_root(repo)
 
     if not is_git_repo(str(repo)):
         fail("NOT_A_GIT_REPOSITORY", path=repo, subject="projects")
@@ -354,13 +344,9 @@ def init_project(
 
     roles_file = get_roles_dir(slug) / "index.md"
     if not roles_file.is_file():
+        roles_file.parent.mkdir(parents=True, exist_ok=True)
         roles_file.write_text(ROLES_MD_TEMPLATE.format(**fmt_vars), encoding="utf-8")
         created_files.append(str(roles_file))
-
-    db_readme = get_db_dir(slug) / "README.txt"
-    if not db_readme.is_file():
-        db_readme.write_text(DB_README_TXT, encoding="utf-8")
-        created_files.append(str(db_readme))
 
     registry_file = project_dir / "registry.jsonl"
     if not registry_file.is_file():
@@ -389,7 +375,7 @@ def init_project(
         "domain": canonical_domain,
         "project_dir": str(project_dir),
         "repo_root": str(repo),
-        "domains": list(DOMAIN_SLUGS),
+        "canonical_domains": list(DOMAIN_SLUGS),
         "skeleton_created": skeleton["created"],
         "files_created": created_files,
         "next_steps": [
@@ -525,6 +511,351 @@ def restore_project(trash_slug: str) -> Dict[str, Any]:
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(trash_target), str(target))
     return {"restored": True, "trash_slug": trash_slug, "restored_to": str(target)}
+
+
+# --- Storage audit & retention -----------------------------------------------
+
+
+def _dir_is_empty(path: Path) -> bool:
+    """True when ``path`` is a directory holding nothing (read-only probe)."""
+    try:
+        return not any(path.iterdir())
+    except OSError:
+        return False
+
+
+def _tree_size(path: Path) -> int:
+    """Sum of file sizes under ``path`` (metadata only; symlinks are not followed)."""
+    total = 0
+    for item in path.rglob("*"):
+        try:
+            if item.is_file() and not item.is_symlink():
+                total += item.stat().st_size
+        except OSError:
+            continue
+    return total
+
+
+def _newest_mtime(path: Path) -> float:
+    """Newest modification time in the tree (dir plus every descendant), or 0.0.
+
+    A directory's own mtime only moves when its immediate entries change, so a
+    session that keeps writing *inside* a subfolder would look idle. Walking the
+    tree gives the honest "last touched" signal that age-based retention needs.
+    """
+    try:
+        newest = path.stat().st_mtime
+    except OSError:
+        return 0.0
+    for item in path.rglob("*"):
+        try:
+            newest = max(newest, item.stat().st_mtime)
+        except OSError:
+            continue
+    return newest
+
+
+def _age_days(path: Path) -> float:
+    """Whole-and-fractional days since the newest write under ``path``."""
+    newest = _newest_mtime(path)
+    if newest <= 0:
+        return 0.0
+    return (time.time() - newest) / 86400.0
+
+
+def _check_older_than(older_than_days: Optional[float]) -> None:
+    """Reject a non-positive age window: ``0`` would retire everything at once."""
+    if older_than_days is not None and older_than_days <= 0:
+        fail("INVALID_RETENTION_DAYS", value=older_than_days)
+
+
+#: Container folders the lazy contract says must not exist while empty.
+_SKELETON_DIRS = (*DOMAIN_SLUGS, "worktrees", "_db", "roles", "sprints", ".sessions")
+
+#: Every entry the flat layout owns at a project root. Anything else is reported
+#: under ``review.non_canonical`` — never auto-pruned, because Che cannot judge
+#: whether a user's stray folder is disposable.
+_CANONICAL_PROJECT_ENTRIES = frozenset(
+    {
+        *_SKELETON_DIRS,
+        "skills",
+        "graphify",
+        ".quarantine",
+        "registry.jsonl",
+        "decisions.log.jsonl",
+        *PROJECT_DOCS.values(),
+    }
+)
+
+
+def _find_storage_waste(older_than_days: Optional[float] = None) -> Dict[str, List[str]]:
+    """Locate reclaimable cruft under the storage root (read-only, never mutates).
+
+    Structural categories mirror the waste the flattening left behind: eager empty
+    skeleton folders, ended-but-empty session folders, the pre-flattening
+    ``workspaces/`` leftover, orphaned ``output_path`` fallbacks, temp files and
+    stray root files. When ``older_than_days`` is set, non-empty session folders
+    idle for at least that long are added under ``stale_sessions`` (the retention
+    axis: session evidence is ephemeral by contract).
+    """
+    root = get_workspaces_root()
+    waste: Dict[str, List[str]] = {
+        "empty_dirs": [],
+        "empty_sessions": [],
+        "legacy_workspaces": [],
+        "orphaned_fallback": [],
+        "tmp_files": [],
+        "stray_files": [],
+        "stale_sessions": [],
+    }
+    if not root.is_dir():
+        return waste
+
+    active_session = os.environ.get("CHE_SESSION_ID")
+    for project_dir in sorted(root.iterdir()):
+        if not project_dir.is_dir() or project_dir.name.startswith("."):
+            continue
+        for name in _SKELETON_DIRS:
+            candidate = project_dir / name
+            if candidate.is_dir() and _dir_is_empty(candidate):
+                waste["empty_dirs"].append(str(candidate))
+        sessions = project_dir / ".sessions"
+        if sessions.is_dir():
+            for sess in sorted(sessions.iterdir()):
+                if not sess.is_dir() or sess.name == active_session:
+                    continue
+                if _dir_is_empty(sess):
+                    waste["empty_sessions"].append(str(sess))
+                elif older_than_days is not None and _age_days(sess) >= older_than_days:
+                    waste["stale_sessions"].append(str(sess))
+
+    legacy = root / "workspaces"
+    if legacy.is_dir():
+        waste["legacy_workspaces"].append(str(legacy))
+
+    fallback = get_state_dir() / "fallback"
+    if fallback.is_dir():
+        waste["orphaned_fallback"] = [str(p) for p in sorted(fallback.iterdir())]
+
+    tmp = root / ".tmp"
+    if tmp.is_dir():
+        waste["tmp_files"] = [str(p) for p in sorted(tmp.iterdir())]
+
+    # Nothing Che writes lives at the storage root itself; any file there is stray.
+    waste["stray_files"] = [str(p) for p in sorted(root.iterdir()) if p.is_file()]
+
+    return waste
+
+
+def _find_review_items() -> Dict[str, List[str]]:
+    """Report-only findings: entries outside the flat contract (never auto-pruned).
+
+    Two categories, both left for a human to judge: ``non_canonical`` project-root
+    entries (stray docs and ad-hoc folders such as ``scratch`` or ``migration``)
+    and ``cache_dirs`` (``graphify/``, a rebuildable index cache). They are surfaced
+    by :func:`audit_storage` so the user can act, but :func:`prune_storage` never
+    moves them — Che cannot know whether they hold real content.
+    """
+    root = get_workspaces_root()
+    review: Dict[str, List[str]] = {"non_canonical": [], "cache_dirs": []}
+    if not root.is_dir():
+        return review
+
+    for project_dir in sorted(root.iterdir()):
+        if not project_dir.is_dir() or project_dir.name.startswith("."):
+            continue
+        if not _looks_like_project(project_dir):
+            continue
+        for entry in sorted(project_dir.iterdir()):
+            if entry.name == "graphify" and entry.is_dir():
+                review["cache_dirs"].append(str(entry))
+            elif entry.name not in _CANONICAL_PROJECT_ENTRIES:
+                review["non_canonical"].append(str(entry))
+    return review
+
+
+def audit_storage(older_than_days: Optional[float] = None) -> Dict[str, Any]:
+    """Read-only diagnostic: what the storage root holds, and what is reclaimable.
+
+    Reports each flat project with its size and bound worktrees, the waste
+    categories that :func:`prune_storage` can retire, and a separate ``review`` set
+    (non-canonical entries, caches) that is only ever reported. Passing
+    ``older_than_days`` adds idle session folders to the reclaimable waste. Never
+    writes anything.
+    """
+    _check_older_than(older_than_days)
+    root = get_workspaces_root()
+    waste = _find_storage_waste(older_than_days)
+    review = _find_review_items()
+
+    audit: Dict[str, Any] = {
+        "root": str(root),
+        "exists": root.is_dir(),
+        "projects": [],
+        "waste": waste,
+        "review": review,
+        "totals": {
+            "projects": 0,
+            "total_bytes": 0,
+            "reclaimable_bytes": 0,
+            "waste_entries": sum(len(paths) for paths in waste.values()),
+            "review_entries": sum(len(paths) for paths in review.values()),
+        },
+    }
+    if not root.is_dir():
+        return audit
+
+    for project_dir in sorted(root.iterdir()):
+        if not project_dir.is_dir() or project_dir.name.startswith("."):
+            continue
+        if not _looks_like_project(project_dir):
+            continue
+        worktrees_dir = project_dir / "worktrees"
+        audit["projects"].append(
+            {
+                "slug": project_dir.name,
+                "bytes": _tree_size(project_dir),
+                "worktrees": (
+                    sorted(d.name for d in worktrees_dir.iterdir() if d.is_dir()) if worktrees_dir.is_dir() else []
+                ),
+            }
+        )
+
+    # Empty folders hold no bytes; the space to reclaim sits in the file-bearing buckets.
+    reclaimable = sum(
+        _tree_size(Path(p)) for category, paths in waste.items() if category != "empty_dirs" for p in paths
+    )
+    audit["totals"].update(
+        projects=len(audit["projects"]),
+        total_bytes=_tree_size(root),
+        reclaimable_bytes=reclaimable,
+    )
+    return audit
+
+
+def prune_storage(
+    *, dry_run: bool = True, confirmed: bool = False, older_than_days: Optional[float] = None
+) -> Dict[str, Any]:
+    """Trash-safe retention: retire the waste :func:`audit_storage` flags.
+
+    Every removed entry is moved (never ``rm -rf``) into ``.trash/prune--<ts>/``
+    mirroring its path under the storage root, with a manifest recording each
+    original path. Defaults to a dry run; applying needs ``--no-dry-run --confirm``.
+    ``older_than_days`` widens the sweep to session folders idle that long.
+    """
+    _check_older_than(older_than_days)
+    root = get_workspaces_root()
+    waste = _find_storage_waste(older_than_days)
+
+    entries: List[Dict[str, str]] = []
+    for category, paths in waste.items():
+        for raw in paths:
+            try:
+                rel = Path(raw).relative_to(root).as_posix()
+            except ValueError:
+                continue
+            entries.append({"category": category, "original_path": raw, "relative": rel})
+
+    plan: Dict[str, Any] = {
+        "action": "prune-to-trash",
+        "root": str(root),
+        "dry_run": dry_run,
+        "entry_count": len(entries),
+        "entries": entries,
+    }
+    if not entries:
+        plan["applied"] = False
+        plan["note"] = "Nothing to prune: the storage root is already lean."
+        return plan
+
+    if dry_run:
+        plan["applied"] = False
+        plan["next"] = "Re-run with --no-dry-run --confirm to move these to .trash/."
+        return plan
+
+    if not confirmed:
+        fail("REFUSED_WITHOUT_CONFIRM")
+
+    trash_target = _trash_dir() / f"prune--{_ts_slug()}"
+    moved: List[Dict[str, str]] = []
+    for entry in entries:
+        source = Path(entry["original_path"])
+        if not source.exists() and not source.is_symlink():
+            continue
+        destination = trash_target / entry["relative"]
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(source), str(destination))
+        moved.append({"category": entry["category"], "original_path": str(source), "trash_path": str(destination)})
+
+    trash_target.mkdir(parents=True, exist_ok=True)
+    manifest = {
+        "kind": "prune",
+        "root": str(root),
+        "moved_at": _timestamp(),
+        "moved": moved,
+        "restore_hint": f"Move each entry in {trash_target} back to its original_path.",
+    }
+    with open(trash_target / "_MANIFEST.json", "w", encoding="utf-8") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=2)
+
+    plan.pop("entries", None)  # the applied plan carries `moved`, not the pre-flight list
+    plan.update({"applied": True, "trash_path": str(trash_target), "moved_count": len(moved), "moved": moved})
+    return plan
+
+
+def purge_trash(older_than_days: Optional[float], *, dry_run: bool = True, confirmed: bool = False) -> Dict[str, Any]:
+    """Permanently delete trash entries older than ``older_than_days``.
+
+    This is the terminal retention step and the ONE place Che deletes for real:
+    trash is the safety net, and without a purge it grows without bound (the
+    pre-flattening leftovers alone sat there indefinitely). Precondition:
+    ``older_than_days`` is a positive number. Gates: dry-run by default, and
+    applying needs ``--no-dry-run --confirm``.
+    """
+    if older_than_days is None:
+        fail("INVALID_RETENTION_DAYS", value=older_than_days)
+    _check_older_than(older_than_days)
+
+    trash = _trash_dir()
+    entries: List[Dict[str, Any]] = []
+    for entry in sorted(trash.iterdir()):
+        if not entry.is_dir():
+            continue
+        age = _age_days(entry)
+        if age >= older_than_days:
+            entries.append(
+                {"slug": entry.name, "path": str(entry), "age_days": round(age, 1), "bytes": _tree_size(entry)}
+            )
+
+    plan: Dict[str, Any] = {
+        "action": "purge-trash",
+        "older_than_days": older_than_days,
+        "dry_run": dry_run,
+        "entry_count": len(entries),
+        "reclaimable_bytes": sum(e["bytes"] for e in entries),
+        "entries": entries,
+    }
+    if not entries:
+        plan["applied"] = False
+        plan["note"] = f"No trash entry is older than {older_than_days} days."
+        return plan
+
+    if dry_run:
+        plan["applied"] = False
+        plan["next"] = "Re-run with --no-dry-run --confirm to delete these permanently."
+        return plan
+
+    if not confirmed:
+        fail("REFUSED_WITHOUT_CONFIRM")
+
+    purged: List[str] = []
+    for entry in entries:
+        shutil.rmtree(entry["path"], ignore_errors=True)
+        purged.append(entry["slug"])
+
+    plan.pop("entries", None)
+    plan.update({"applied": True, "purged": purged, "purged_count": len(purged)})
+    return plan
 
 
 # --- Hook helpers (git worktree add/remove) ----------------------------------

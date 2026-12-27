@@ -49,7 +49,7 @@ The result is a harness that:
 
 ### 1. Quick Install Script (recommended for end users)
 
-Installs or updates the Che source-of-truth checkout in `~/.che-ai` (or `$CHE_HOME` / `$HARNESS_HOME` if set), symlinks its skills, rules, commands and hooks into every supported IDE's adapter home, injects the planning-artifacts `.gitignore` snippet into every repo it touches, **and installs the `che-ai` / `che` CLI binaries globally via `pipx`** (fallback `pip install --user` if pipx is missing, with a warning):
+Installs or updates the Che source-of-truth checkout in `~/.che-ai` (or `$CHE_HOME` if set), symlinks its skills, rules, commands and hooks into every supported IDE's adapter home, injects the planning-artifacts `.gitignore` snippet into every repo it touches, **and installs the `che-ai` / `che` CLI binaries globally via `pipx`** (fallback `pip install --user` if pipx is missing, with a warning):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/laionazeredo/che-ai/main/scripts/install-che.sh | bash -s -- --apply
@@ -101,7 +101,7 @@ che --help            # 23 subcommand groups, 0 tokens, 0 network
 che --help                                            # CLI surface
 che project list                                      # List flat projects
 che config --help                                     # Session flags (LANG_CHAT etc)
-python3 -m pytest tests/ -q                           # 789 unit tests (core harness)
+python3 -m pytest tests/ -q                           # 1158 unit tests (core harness)
 ```
 
 ### 4. Keep it up to date — `che update`
@@ -233,7 +233,7 @@ actually built.
 ```text
 /che-spec input=desc slug=refund-flow "Refunds for cancelled orders"
 /che-spec input=ticket https://linear.app/acme/issue/ACME-123 slug=refund-flow
-/che-spec input=prd-flockr docs/prd/payments/refunds.md slug=refund-flow
+/che-spec input=prd docs/prd/payments/refunds.md slug=refund-flow
 /che-spec input=existing slug=refund-flow
 ```
 
@@ -375,7 +375,7 @@ The full rationale, 9 opinionated stances, 5 anti-goals and methodology referenc
 | `che export` / `che import` | Project | Terminal CLI | Portable project `.tar.gz` — no `.git`, no code, only memory. |
 | `che eject {plan,trash-list,restore}` | All | Terminal CLI | Two-gated safe uninstall. Always trash, never rm. |
 | `che update` (alias `self-update`, `upgrade`) | All | Terminal CLI | Fast-forward the checkout to the remote's default branch; reinstall the CLI only if `pyproject.toml` moved. |
-| `che knowledge {scaffold,show,apply}` | Project | Terminal CLI | Durable project knowledge: `glossary.md` + per-domain `conventions.md` (`/che-knowledge`). |
+| `che brain {scaffold,show,capture,distill,apply,ask}` | Project | Terminal CLI | Project brain: `glossary.md` + per-domain `conventions.md` + `notes/` raw capture (`/che-brain`). |
 | `che designer {bootstrap,init,validate,tokens,stock,ingest,ir}` | Worktree | Terminal CLI | Git-native design tree + `DESIGN.md` validation (`/che-design`). |
 | `che pixel {check,paths,diff,crop}` | Worktree | Terminal CLI | Numeric design-vs-DOM gate runner (`domains/ux/gates/pixel-check-gate.md`). |
 | `che capabilities [--command <name>] [--errors] [--json]` | All | Terminal CLI | The CLI surface **as data** — every command, its flags and semantics. |
@@ -424,7 +424,7 @@ It will print copy-pasteable install commands for **exactly what's missing on yo
 | Tool | Kind | Why Che needs it | Quick install (pick one method) |
 | :--- | :---: | :--------------- | :------------------------------ |
 | `python3` (≥ 3.9) | **Required** | Che's core language (`pyproject.toml` requires-python). | System package manager: `sudo apt install -y python3 python3-venv python3-pip` (Ubuntu) / `brew install python` (macOS) |
-| `pytest` (Python module) | **Required** | 789 unit tests. CI step `python-ci` step 5 runs it. | Venv (isolated): `python3 -m venv .venv && . .venv/bin/activate && pip install pytest ruff`<br>— or user-level: `python3 -m pip install --user pytest ruff` |
+| `pytest` (Python module) | **Required** | 1158 unit tests. CI step `python-ci` step 5 runs it. | Venv (isolated): `python3 -m venv .venv && . .venv/bin/activate && pip install pytest ruff`<br>— or user-level: `python3 -m pip install --user pytest ruff` |
 | `ruff` | **Required** | Linter + formatter in a single binary. Replaces flake8 + isort + black. CI step `python-ci` steps 3+4. | Pipx: `pipx install ruff`<br>— or inside a venv: `pip install ruff` |
 | `npx` / Node.js (LTS) | *Optional* | Runs `markdownlint-cli2` (CI job `markdown-ci`). Without it the **markdown lint gates are SKIPPED locally** (CI still catches them — you just waste one CI roundtrip). | NodeSource (Ubuntu): `curl -fsSL https://deb.nodesource.com/setup_lts.x \| sudo -E bash - && sudo apt install -y nodejs`<br>— or `brew install node` (macOS). |
 

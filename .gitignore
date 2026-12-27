@@ -1,5 +1,5 @@
 # ==============================
-# Che Flockr — GLOBAL .gitignore
+# Che — GLOBAL .gitignore
 # ==============================
 # 3-Layer Strategy ENGINEERING-CONTRACTS §6.2:
 #   - VERSIONED in repo (WHITELIST): commands/ contracts/ skills/ hooks/ scripts/ permission/
@@ -106,5 +106,4 @@ envelope.md
 graphify-out/
 che-review-report.md
 che-compliance-report.md
-flockr-review-report.md
 __pycache__/
