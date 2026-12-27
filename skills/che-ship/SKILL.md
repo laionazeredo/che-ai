@@ -50,7 +50,7 @@ If any precondition fails → report exactly which, stop execution, ask user.
 
 Run BEFORE any `git status / git add / git commit / git push`. PREVENTS wrong-worktree commits.
 
-1. **Level 1 Global Index (AUTHORITY):** Read `$CHE_REGISTRY_PATH`. Find LAST STATUS=BOUND entry using the effective session id from `${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-$SESSION_ID}}`. Extract WORKTREE_ROOT from that entry.
+1. **Level 1 Global Index (AUTHORITY):** Read `$CHE_REGISTRY_PATH`. Find LAST STATUS=BOUND entry using the effective session id from `${CHE_SESSION_ID:-$SESSION_ID}`. Extract WORKTREE_ROOT from that entry.
    - If NO entry: SHIP BLOCKED NOW. Ask "No Level1 binding for this session. Create before ship? (A = Select worktree; B = Cancel ship)." NEVER ship unbound.
    - If found BOUND entry: confirm WORKTREE_ROOT from registry **MUST EQUAL** WORKTREE_ROOT precondition 1.
    - MISMATCH → **BLOCK SHIP NOW.** Ask: "Level 1 GLOBAL registry binding says worktree = X, ship was invoked on Y. Which one actually ships? (A = X per binding; B = Y override binding + rebind; C = Cancel ship)." Never silent-continue.
@@ -418,7 +418,7 @@ Two writes that turn this session into durable memory. Both are cheap, both are 
 2. **Retrospective.** Ask exactly one question: **"What surprised us in this session — something the
    SPEC, the plan or the review did not anticipate?"**
    - No answer → append `RETRO none` via `che decision_append` and continue.
-   - An answer → propose a `che knowledge apply` op (dry-run) against the domain's `conventions.md`,
+   - An answer → propose a `che brain apply` op (dry-run) against the domain's `conventions.md`,
      gated on keep / alter / revert. A surprise that does not become a convention gets re-learned next quarter.
 
 ---
@@ -501,7 +501,7 @@ git reset HEAD -- \
   merge_audit.md merge_audit.jsonl \
   scope-report.md scope-report.json scope_check_report.md scope_check_report.json \
   spec_*.md gh_stack_plan.md session.md envelope.md task_envelope.md \
-  graphify-out che-review-report.md che-compliance-report.md flockr-review-report.md \
+  graphify-out che-review-report.md che-compliance-report.md \
   2>/dev/null || true
 
 git add <files for this commit>
@@ -641,6 +641,31 @@ gh pr edit <PR_URL> --add-assignee @me
 # Only add labels that EXIST in repo.
 ```
 
+#### A-4.5 Publish the SPEC as a PR comment (publishable-SPEC comment)
+
+Post ONE comment that renders the Approved SPEC **publishably**: the parameters the delivery was built
+on — **premises, business rules, decisions, acceptance criteria, deferred items** — so a human or
+another agent can challenge the assumptions *before* trusting the code. This is not a copy of the SPEC
+file; it is the SPEC rewritten for an outside reader.
+
+> **Canonical structure + filled example:** `references/PUBLISHABLE_SPEC_COMMENT_TEMPLATE.md` (sole owner
+> of the sections). Below only the process rules.
+
+**Rules (non-negotiable):**
+- **Publishable only.** Repository paths and URLs only — **never a path from the operator's machine**,
+  never an absolute session path, never an internal decision-log id or reviewer name.
+- **No secret, no PII.** Never paste env values, tokens, emails or personal data.
+- **English by default**; another language only if the user explicitly asks (same gate as the PR body).
+- **Trim, don't dump.** If the SPEC is long, keep decisions + ACs and push long tables into the linked doc.
+- Post **once**, immediately after the PR exists:
+
+```bash
+gh pr comment <PR_URL> --body-file <tmpfile_with_publishable_spec.md>
+```
+
+- Capture the comment URL as `<SPEC_COMMENT_URL>` for the report (§5). This comment and the later
+  manual-test evidence comment are the two comments `/che-ship` + `/che-yolo` produce.
+
 ---
 
 ### Path B: GH_STACK_MODE=true (hierarchical PR stack via gh-stack)
@@ -694,6 +719,13 @@ After gh-stack create: verify the chain:
 - Layer N PR `base: L[N-1] branch` AND body has `Depends on: #<L[N-1].PR_NUMBER>` → correct.
 If mismatch → report to user; offer to fix via `gh pr edit --base` or body edit; wait approval.
 
+#### B-4.5 Publish the SPEC as a PR comment
+
+Post the **publishable-SPEC comment** (same structure + rules as §A-4.5, template
+`references/PUBLISHABLE_SPEC_COMMENT_TEMPLATE.md`) **once, on the top-layer PR** (`L[N].PR_URL`), after
+the whole stack exists. The top layer is the review entry point, so the parameters sit where the reader
+lands. Capture `<SPEC_COMMENT_URL>` for the §5 report.
+
 ---
 
 ## 5. STEP 5 — Report to user (in English)
@@ -712,6 +744,7 @@ Summary:
     - <short sha1> type(scope): message
     - ...
   • Created PR (DRAFT): <PR_URL>  [assigned to you]
+  • Publishable SPEC comment: <SPEC_COMMENT_URL>
   • Assumptions, review points, breaking changes: see PR body
 
 Ship gates reports (all in che-sessions, sorted by UTC timestamp):
@@ -743,6 +776,7 @@ General Summary:
   • Worktree: <worktree path>
   • Number of PRs in stack (bottom-up): <N layers>
   • gh-stack chain created. All PRs DRAFT + assigned to you.
+  • Publishable SPEC comment (on top layer): <SPEC_COMMENT_URL>
 
 Ship gates reports (all in che-sessions, sorted by UTC timestamp):
   • Scope check (§0.9.1): $SHIP_SCOPE_CHECK_REPORT
