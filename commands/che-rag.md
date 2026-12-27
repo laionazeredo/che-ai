@@ -71,7 +71,7 @@ sqlite-vec is **optional**: if the extension cannot load (restricted environment
 ## Examples
 
 ```
-/che-rag action=build-index worktree=/home/laion/code/flockr/Lumos provider=auto
-/che-rag action=search  worktree=/home/laion/code/flockr/Lumos "Which decisions about RLS in the events database?" top_k=8
+/che-rag action=build-index worktree=/home/laion/code/acme/Lumos provider=auto
+/che-rag action=search  worktree=/home/laion/code/acme/Lumos "Which decisions about RLS in the events database?" top_k=8
 /che-rag action=search "refund flow in Stripe" no-hybrid
 ```

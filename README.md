@@ -49,7 +49,7 @@ The result is a harness that:
 
 ### 1. Quick Install Script (recommended for end users)
 
-Installs or updates the Che source-of-truth checkout in `~/.che-ai` (or `$CHE_HOME` / `$HARNESS_HOME` if set), symlinks its skills, rules, commands and hooks into every supported IDE's adapter home, injects the planning-artifacts `.gitignore` snippet into every repo it touches, **and installs the `che-ai` / `che` CLI binaries globally via `pipx`** (fallback `pip install --user` if pipx is missing, with a warning):
+Installs or updates the Che source-of-truth checkout in `~/.che-ai` (or `$CHE_HOME` if set), symlinks its skills, rules, commands and hooks into every supported IDE's adapter home, injects the planning-artifacts `.gitignore` snippet into every repo it touches, **and installs the `che-ai` / `che` CLI binaries globally via `pipx`** (fallback `pip install --user` if pipx is missing, with a warning):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/laionazeredo/che-ai/main/scripts/install-che.sh | bash -s -- --apply
@@ -233,7 +233,7 @@ actually built.
 ```text
 /che-spec input=desc slug=refund-flow "Refunds for cancelled orders"
 /che-spec input=ticket https://linear.app/acme/issue/ACME-123 slug=refund-flow
-/che-spec input=prd-flockr docs/prd/payments/refunds.md slug=refund-flow
+/che-spec input=prd docs/prd/payments/refunds.md slug=refund-flow
 /che-spec input=existing slug=refund-flow
 ```
 
@@ -375,7 +375,7 @@ The full rationale, 9 opinionated stances, 5 anti-goals and methodology referenc
 | `che export` / `che import` | Project | Terminal CLI | Portable project `.tar.gz` — no `.git`, no code, only memory. |
 | `che eject {plan,trash-list,restore}` | All | Terminal CLI | Two-gated safe uninstall. Always trash, never rm. |
 | `che update` (alias `self-update`, `upgrade`) | All | Terminal CLI | Fast-forward the checkout to the remote's default branch; reinstall the CLI only if `pyproject.toml` moved. |
-| `che knowledge {scaffold,show,apply}` | Project | Terminal CLI | Durable project knowledge: `glossary.md` + per-domain `conventions.md` (`/che-knowledge`). |
+| `che brain {scaffold,show,capture,distill,apply,ask}` | Project | Terminal CLI | Project brain: `glossary.md` + per-domain `conventions.md` + `notes/` raw capture (`/che-brain`). |
 | `che designer {bootstrap,init,validate,tokens,stock,ingest,ir}` | Worktree | Terminal CLI | Git-native design tree + `DESIGN.md` validation (`/che-design`). |
 | `che pixel {check,paths,diff,crop}` | Worktree | Terminal CLI | Numeric design-vs-DOM gate runner (`domains/ux/gates/pixel-check-gate.md`). |
 | `che capabilities [--command <name>] [--errors] [--json]` | All | Terminal CLI | The CLI surface **as data** — every command, its flags and semantics. |

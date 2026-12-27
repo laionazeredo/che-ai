@@ -1,4 +1,4 @@
-NAME: "Flockr Wireframes (sliced)"
+NAME: "Acme Wireframes (sliced)"
 
 GLOBAL_VARS:
 effect_74152b83:

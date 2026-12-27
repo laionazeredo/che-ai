@@ -3,7 +3,7 @@ gate_id: "ux-pixel-check-gate"
 domain: "ux"
 version: "0.6.0"
 executable: true
-inspired_by_reference_skill: "Flockr official /figma-pixel-check skill (see domains/ux/profile.md cross-references) — NOTE: that skill is a NUMERIC token diff, not an image diff. Adopt its method: compare design properties against rendered properties, never screenshot against screenshot."
+inspired_by_reference_skill: "Official /figma-pixel-check skill (see domains/ux/profile.md cross-references) — NOTE: that skill is a NUMERIC token diff, not an image diff. Adopt its method: compare design properties against rendered properties, never screenshot against screenshot."
 threshold_pass: "score_0_to_10 ≥ 8.0  AND  pct_elements_within_4px_tolerance ≥ 95%  AND  no critical deviation > 8px"
 threshold_single_critical_fail: "Any single critical element (CTA button, hero heading) with deviation > 8px, and ANY mismatch on a critical category that carries no tolerance (font-weight, font-family) → FAIL, regardless of overall score."
 tool_official: "§2 Execution runner: `che pixel check` (che_core/pixel.py). Design side: mcp_Figma_AI_Bridge.get_figma_data (Figma) or mcp_open-pencil.get_jsx/node_bounds/analyze_spacing/analyze_typography/analyze_colors (OpenPencil). Implementation side: mcp_Chrome_DevTools_MCP.evaluate_script (getBoundingClientRect + getComputedStyle)."

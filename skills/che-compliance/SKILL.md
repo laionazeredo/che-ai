@@ -23,11 +23,11 @@ Security/PII/security pattern scanner. Two stages:
 NO compliance report is written to the USER WORKTREE by default. All reports land in che-sessions via centralized helper. UNIQUE exception: user explicitly asks VERBATIM to save a specific report there.
 
 ```bash
-# 1. Resolve the `che` CLI (owns the 5-tier Che-home cascade)
+# 1. Resolve the `che` CLI (owns the Che-home cascade)
 command -v che >/dev/null 2>&1 || { echo "❌ FATAL: 'che' CLI not found on PATH. Aborting write."; exit 98; }
 
 # 2. SESSION_ID + RELATED_ID (per-task = T<id>; final = worktree slug)
-SESSION_ID="${SESSION_ID:-${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-compliance-$(date -u +%Y%m%d-%H%M%S)}}}"
+SESSION_ID="${SESSION_ID:-${CHE_SESSION_ID:-compliance-$(date -u +%Y%m%d-%H%M%S)}}"
 if [[ "${stage}" == "final" ]]; then
   COMPLIANCE_RELATED_ID="compliance-final-${WORKTREE_SLUG_CANONICAL:-$(basename "$WORKTREE_ROOT" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g; s/--*/-/g; s/^-//; s/-$//')}"
 else

@@ -51,7 +51,7 @@ flowchart LR
 
 ```bash
 command -v che >/dev/null 2>&1 || { echo "❌ FATAL: 'che' CLI not found on PATH. Zero writes allowed. exit 98"; exit 98; }
-SESSION_ID="${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-fallback-manual-verification-session}}"
+SESSION_ID="${CHE_SESSION_ID:-fallback-manual-verification-session}"
 eval "$(che compute_paths "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD")"
 che ensure_dirs "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD"
 che assert_outside_worktree "$CHE_WORKSPACE_SHARED" "$WORKTREE_ROOT" --label "CHE_WORKSPACE_SHARED (durable verification guide)"

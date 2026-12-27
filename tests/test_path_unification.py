@@ -246,12 +246,12 @@ def test_unbound_lookup_survives_legacy_and_invalid_slug_folders(che_ws_root: Pa
     """Path resolution must not crash on leftovers a user has not migrated yet.
 
     Regression: iterating the storage root used to attempt slug validation on every
-    folder, so a legacy workspace named `Flockr` (uppercase, invalid slug) made every
+    folder, so a legacy workspace named `LegacyApp` (uppercase, invalid slug) made every
     single `compute_paths` call raise instead of reporting "not bound".
     """
     from tests.conftest import make_git_repo
 
-    (che_ws_root / "Flockr" / "some-worktree" / ".wt").mkdir(parents=True)
+    (che_ws_root / "LegacyApp" / "some-worktree" / ".wt").mkdir(parents=True)
     (che_ws_root / "workspaces" / "acme" / "acme" / "project").mkdir(parents=True)
 
     repo = make_git_repo(tmp_path / "unbound")

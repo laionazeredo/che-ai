@@ -138,7 +138,7 @@ def _is_che_checkout(home: Path) -> bool:
 def find_checkout(che_home: Optional[str] = None) -> Path:
     """The Che checkout to update: the caller's explicit path, or the canonical cascade.
 
-    ``$CHE_HOME`` → ``$HARNESS_HOME`` → ``~/.che-ai`` → ``~/.trae``, the same resolution
+    ``$CHE_HOME`` → ``~/.che-ai`` → ``~/.trae``, the same resolution
     ``che eject`` uses, because a second answer to "where is Che installed" is a second bug.
     """
     if che_home:

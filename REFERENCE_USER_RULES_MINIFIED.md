@@ -77,7 +77,7 @@
 ---
 
 ## 🟠 RULE 4: COMMAND MAPPING (use the right one for the phase)
-- **Start (specification):** `/che-spec` → SPEC optimised for agent + che (4 sources: existing/ticket URL/PRD Flockr/inline). 7 sections + YAML frontmatter + Approved gate BEFORE scope capture.
+- **Start (specification):** `/che-spec` → SPEC optimised for agent + che (4 sources: existing/ticket URL/PRD/inline). 7 sections + YAML frontmatter + Approved gate BEFORE scope capture.
 - **Feature/long implementation:** `/che-act` (auto serial vs parallel) OR `/che-parallel` (force parallel-or-bust). SM automatically invokes `/che-spec` in preflight §0.5 if none Approved.
 - **Bug fix:** `/che-fix` (scientific loop; reproduce BEFORE).
 - **Ship:** `/che-ship` (atomic conventional commits, push --no-verify, Draft PR — ONE PR by default, gh-stack only on explicit request). **FAIL-CLOSED GATE PREREQUISITE:** `/che-scope-check` with 4 verdicts. Any 🔴 blocks Draft PR opening until resolved.
@@ -104,7 +104,7 @@
 | System | Tool |
 |---|---|
 | GitHub | `gh` CLI (`gh-stack` only when the user explicitly requests a stack) |
-| Linear/Jira/Confluence | GraphQL/REST APIs via env vars (FLOCKR_LINEAR_API_KEY, DO_JIRA_*, DO_CONFLUENCE_*) |
+| Linear/Jira/Confluence | GraphQL/REST APIs via env vars (LINEAR_API_KEY, DO_JIRA_*, DO_CONFLUENCE_*) |
 | Figma | Figma REST API → LAION_FIGMA_PAT |
 | Railway / Vercel | their CLIs; 1st use confirms logged-in account |
 | Nx | ALWAYS `--tui false` |
@@ -163,7 +163,7 @@
 
 ## 🟢 RULE 7.8: GLOBAL BINDING REGISTRY IS JSONL (SINGLE SOURCE: REGISTRY.JSONL)
 
-**Canonical REGISTRY_PATH:** `$CHE_REGISTRY_PATH` (exported by `che compute_paths`; default `~/.che-ai/bindings/registry.jsonl`) (**registry.md NO longer exists**, deleted on 2026-08-30, no dual-write, no drift).
+**Canonical REGISTRY_PATH:** `$CHE_REGISTRY_PATH` (exported by `che compute_paths`; default `~/.che-workspaces/.state/registry.jsonl`) (**registry.md NO longer exists**, deleted on 2026-08-30, no dual-write, no drift).
 
 **1 entry = 1 line JSONL schema v1:**
 ```
@@ -175,9 +175,9 @@
 
 **WRITING (only allowed way — DO NOT use manual Edit/Write):**
 ```bash
-che registry_append "<sess-id>" "BOUND" "/abs/wt"   '{"workspace_name":"Flockr","worktree_slug":"Lumos__x","friendly_name":"feat-abc",
+che registry_append "<sess-id>" "BOUND" "/abs/wt"   '{"workspace_name":"acme","worktree_slug":"Lumos__x","friendly_name":"feat-abc",
     "che_session_dir":"/abs/sess","che_workspace_shared":"/abs/ws",
-    "workspace_file":"/abs/Flockr.code-workspace","branch":"feat/x","reason":"sm explicit",
+    "workspace_file":"/abs/acme.code-workspace","branch":"feat/x","reason":"sm explicit",
     "flags":{"LANG_PT_CHECK":"DISABLED"}}'
 ```
 - sha256 dedup per line (idempotent). JSON safe python3 heredoc.

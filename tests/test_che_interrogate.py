@@ -90,7 +90,3 @@ def test_act_gate_precedes_scope_capture() -> None:
     act = _read("skills/che-act/SKILL.md")
 
     assert act.index("PRE-PLAN READINESS GATE") < act.index("### 1.1 Input validation")
-
-
-def test_paperclip_package_mirrors_the_gate() -> None:
-    assert "Max 2 rounds per mode" in _read("paperclip/package/skills/che-interrogate/SKILL.md")

@@ -27,8 +27,8 @@ from typing import Any, Dict, List, Optional
 
 from che_core.diagnostics import fail
 from che_core.project_layout import (
-    DOMAIN_SLUGS,
     assert_no_cwd_dependency,
+    assert_outside_storage_root,
     assert_project_slug,
     get_project_dir,
     get_trash_dir,
@@ -108,6 +108,8 @@ def add_worktree(
 
     if not resolved_repo.is_dir():
         fail("NOT_A_DIRECTORY", path=resolved_repo)
+
+    assert_outside_storage_root(resolved_repo)
 
     if not project_exists(project_slug):
         fail("UNKNOWN_PROJECT", project_slug=project_slug)
@@ -226,10 +228,10 @@ def find_worktree_by_path(repo_path: str) -> List[Dict[str, Any]]:
         if not project_dir.is_dir() or project_dir.name.startswith("."):
             continue
         # Pre-flattening leftovers live under the same root (e.g. a workspace
-        # folder named `Flockr`, or `workspaces/`). They are not flat projects:
-        # invalid slugs and folders without a `worktrees/` child must be skipped
-        # rather than raising, otherwise every path lookup would break for users
-        # who have not migrated yet.
+        # folder with an invalid slug, or a `workspaces/` container). They are
+        # not flat projects: invalid slugs and folders without a `worktrees/`
+        # child must be skipped rather than raising, otherwise every path lookup
+        # would break for users who have not migrated yet.
         try:
             validate_slug(project_dir.name)
         except ValueError:
@@ -307,18 +309,21 @@ def remove_worktree(
 
 
 def ensure_project_skeleton(project_slug: str) -> Dict[str, Any]:
-    """Create the flat project skeleton: 8 domain folders, ``worktrees/``, ``_db/``.
+    """Materialise the project root folder — and nothing else.
 
-    Idempotent — existing folders are left untouched.
+    A project grows its folders lazily: a domain folder appears the first time a
+    domain artifact is written, ``_db/`` the first time a database is written,
+    ``roles/`` the first time a role document is written and ``worktrees/`` the
+    first time a checkout is bound. Pre-creating the 8 domains plus ``_db/`` and
+    ``roles/`` only littered the tree with empty directories that most projects
+    never used. Idempotent — an existing folder is left untouched.
     """
     assert_project_slug(project_slug)
     project_dir = get_project_dir(project_slug)
     assert_no_cwd_dependency(project_dir)
 
     created: List[str] = []
-    for name in list(DOMAIN_SLUGS) + ["worktrees", "_db", "roles"]:
-        target = project_dir / name
-        if not target.is_dir():
-            target.mkdir(parents=True, exist_ok=True)
-            created.append(str(target))
+    if not project_dir.is_dir():
+        project_dir.mkdir(parents=True, exist_ok=True)
+        created.append(str(project_dir))
     return {"project_dir": str(project_dir), "created": created}

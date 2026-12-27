@@ -15,7 +15,7 @@ description: "Shared human registry (Level 1.5 registry) of PRODUCT + MANUAL ARC
 ## -0.1 STORAGE BOUNDARY PREFLIGHT (MANDATORY BEFORE FIRST WRITE)
 
 ```bash
-# 1. Resolve the `che` CLI — it owns the 5-tier Che-home cascade (CHE_HOME → HARNESS_HOME
+# 1. Resolve the `che` CLI — it owns the Che-home cascade (CHE_HOME
 #    → ~/.che-ai → legacy ~/.trae iff CHE_RULES.md exists → ~/.che-ai fallback).
 command -v che >/dev/null 2>&1 || { echo "❌ FATAL: 'che' CLI not found on PATH. Zero writes without storage boundary. exit 98"; exit 98; }
 
@@ -128,7 +128,7 @@ lang_docs: en
 # Product Context — <Friendly Product Name>
 
 ## 1. What is this product? (2-3 sentence elevator pitch)
-> E.g.: "Flockr is an event ticketing platform in the UK focused on independent creators. Target audience: event organisers (creator) + attendees (buyer). Key differentiator: ticket QR with anti-fraud offline scanner."
+> E.g.: "Acme is an event ticketing platform in the UK focused on independent creators. Target audience: event organisers (creator) + attendees (buyer). Key differentiator: ticket QR with anti-fraud offline scanner."
 - Short name:
 - Long name (if brand has one):
 - Primary country / region: e.g. UK, BR, US, Global

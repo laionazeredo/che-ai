@@ -45,10 +45,10 @@ They have HIGHER precedence than any repo-level `AGENTS.md` or `CLAUDE.md` when 
 >
 > ONLY POSSIBLE EXCEPTION: User explicitly and clearly asks VERBATIM for a SPECIFIC file to be saved inside the worktree. Without this verbal request, default = **OUTSIDE WORKTREE**.
 >
-> - **IMMUTABLE che CODE (skills/commands/hooks/user_rules/contracts):** lives in Che home, resolved via 5-tier cascade: `$CHE_HOME` (top precedence, user override) → `$HARNESS_HOME` (compat alias) → `$HOME/.che-ai` (canonical default, Sep 2026+) → `$HOME/.trae` if CHE_RULES.md exists there (legacy pre-Sep-2026, originally inside Trae IDE home folder, historical accident) → final fallback `$HOME/.che-ai`.
+> - **IMMUTABLE che CODE (skills/commands/hooks/user_rules/contracts):** lives in Che home, resolved via cascade: `$CHE_HOME` (top precedence, user override) → `$HOME/.che-ai` (canonical default, Sep 2026+) → `$HOME/.trae` if CHE_RULES.md exists there (legacy pre-Sep-2026, originally inside Trae IDE home folder, historical accident) → final fallback `$HOME/.che-ai`.
 > - **DATA/GENERATED/MUTABLE (specs, plans, decisions, reports, QA evidence, bindings, diff contexts, PR comments):** must go to the canonical workspace root (`$CHE_WORKSPACES_ROOT`, default `$HOME/.che-workspaces`), **OUTSIDE USER WORKTREES** — durable docs under `<project-slug>/`, tactical artifacts under `<project-slug>/worktrees/<worktree-slug>/`, ephemeral session data under `<project-slug>/.sessions/<session_id>/`.
 >
-> Canonical paths SINGLE SOURCE OF TRUTH: the `che` CLI (`che_core/paths.py`). Resolve with `eval "$(che compute_paths "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD")"` then `che ensure_dirs "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD"`. **Hardcoded path construction (e.g. `~/.trae/...`) is prohibited.** The CLI owns the 5-tier Che-home cascade.
+> Canonical paths SINGLE SOURCE OF TRUTH: the `che` CLI (`che_core/paths.py`). Resolve with `eval "$(che compute_paths "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD")"` then `che ensure_dirs "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD"`. **Hardcoded path construction (e.g. `~/.trae/...`) is prohibited.** The CLI owns the Che-home cascade.
 >
 > **🔧 MANDATORY CLI FOR ALL OUTPUT WRITES:**
 > DO NOT invent paths manually. Always call the `che` CLI:
@@ -183,7 +183,7 @@ In ANY loop/iterations between agents, the rule is:
 
 ### Mandatory Preflight (BEFORE any command, file reading, git operation, Glob/Grep):
 
-1. **Read Level 1 GLOBAL INDEX (resolve chicken-and-egg):** Read the canonical registry at `$CHE_HOME/bindings/registry.jsonl` (use cascade if env var empty: try `$HOME/.che-ai`, else `$HOME/.trae` if CHE_RULES.md exists there, else `$HOME/.che-ai`). Search for the LAST entry with STATUS=BOUND and SESSION_ID=<current>. Extract WORKTREE_ROOT from this entry.
+1. **Read Level 1 GLOBAL INDEX (resolve chicken-and-egg):** Read the canonical registry at `$CHE_REGISTRY_PATH` (exported by `che compute_paths`; default `$HOME/.che-workspaces/.state/registry.jsonl`). Search for the LAST entry with STATUS=BOUND and SESSION_ID=<current>. Extract WORKTREE_ROOT from this entry.
    - If found → use its WORKTREE_ROOT as the ABSOLUTE SCOPE of the session.
    - If NOT found → follow rule §19.2 (precedence order: explicit user mention → open files → env workdirs → AskUserQuestion with ≤2 options. Always ask when ambiguous; NEVER guess).
 
@@ -208,7 +208,7 @@ In ANY loop/iterations between agents, the rule is:
    - If draft output has clickable refs from ≥2 DIFFERENT worktrees AND the user did NOT ask for comparison → STOP. Delete incorrect worktree refs. Keep only refs from the BOUND WORKTREE_ROOT.
 
 > **AUTOMATIC GLOBAL ENFORCEMENT (§19 2-LEVEL LAYOUT):**
->   - **Level 1 (GLOBAL INDEX resolve chicken-and-egg + FLAGS + FRIENDLY_NAME per session):** `${CHE_HOME:-$HOME/.che-ai}/bindings/registry.jsonl` — entry per SESSION_ID, append-only, NOT per worktree. `SESSION_ID → WORKTREE_ROOT` lookup without needing to know worktree. SINGLE writer = `che registry_append` CLI (never manual Edit/Write). Optional payload: `"friendly_name":""`, `"flags":{"LANG_PT_CHECK":"ENABLED"|"DISABLED"}` (omitted=ENABLED for Hook 3 per session).
+>   - **Level 1 (GLOBAL INDEX resolve chicken-and-egg + FLAGS + FRIENDLY_NAME per session):** `$CHE_REGISTRY_PATH` (exported by `che compute_paths`; default `$HOME/.che-workspaces/.state/registry.jsonl`) — entry per SESSION_ID, append-only, NOT per worktree. `SESSION_ID → WORKTREE_ROOT` lookup without needing to know worktree. SINGLE writer = `che registry_append` CLI (never manual Edit/Write). Optional payload: `"friendly_name":""`, `"flags":{"LANG_PT_CHECK":"ENABLED"|"DISABLED"}` (omitted=ENABLED for Hook 3 per session).
 >   - **Level 2 (PER-SESSION DETAIL — OUTSIDE USER WORKTREE):** `$CHE_SESSION_DIR/binding.md` (never inside the user project or `<WORKTREE_ROOT>/.che-ai/` or legacy `.trae/`) — resolve via the `che compute_paths` contract → `$CHE_LEVEL2_BINDING`. History/audit re-binding chain + mirror FLAGS + FRIENDLY_NAME for human reading. Never committed by design.
 >   - **Hook 1 (PreToolUse):** [pretooluse-worktree-binding.sh](./hooks/pretooluse-worktree-binding.sh) in [hooks.json](./hooks.json#L5) — uses ONLY Level 1 for scissor check. **EXCEPTION:** paths in `$CHE_SESSIONS_ROOT/**` are permitted (not user code). Zero lock contention, resolves catch-22, parallel multi-session works.
 >   - **Hook 3 (PostToolUse WARN-only):** [posttooluse-lang-pt-check.sh](./hooks/posttooluse-lang-pt-check.sh) in [hooks.json](./hooks.json#L22) — detects PT-BR text in files written via Edit/Write (4+ PT stopwords OR 2+ lines with accents + 2 stopwords). NEVER fixes automatically, NEVER blocks (always exit 0). Decision=warn + additionalContext instructs agent to **mandatory AskUserQuestion**: (A) Translate to English, (B) Keep confirmed PT, (C) Disable Hook 3 in this session (append `"flags":{"LANG_PT_CHECK":"DISABLED"}` via official helper in Level 1 registry.jsonl + Level 2 mirror).
@@ -494,30 +494,33 @@ Always use the tool / integration that the user defined, via the corresponding A
 
 ---
 
-## 🟣 CHE DOMAIN TAXONOMY (7 CATEGORIES)
+## 🟣 CHE DOMAIN TAXONOMY (8 CATEGORIES)
 
-> **NON-NEGOTIABLE HARD RULE**: Every **NEW skill, slash command `/`, or SPEC OF A NEW type created from today MUST explicitly declare **exactly one domain** from the 7 below. New skills without declaration → **DEFAULT** value (no longer implicit) = `engineering`, NOW with an official physical folder. NEVER "cross-domain" in 1 skill (if it touches 2 domains = 2 separate skills, or use scrum master with sub-skills).
+> **NON-NEGOTIABLE HARD RULE**: Every **NEW skill, slash command `/`, or SPEC OF A NEW type created from today MUST explicitly declare **exactly one domain** from the 8 below. New skills without declaration → **DEFAULT** value (no longer implicit) = `engineering`, NOW with an official physical folder. NEVER "cross-domain" in 1 skill (if it touches 2 domains = 2 separate skills, or use scrum master with sub-skills).
 
-### 7 Canonical Domains
+### 8 Canonical Domains
 
 | Slug (frontmatter value `domain:`) | Human name | What it covers | Physical folder |
 |---|---|---|---|
-| **`engineering`** | Software Engineering (DEFAULT value for new skills without declared domain) | Backend/frontend code, technical architecture, engineering CI/CD, unit/e2e tests, database migrations, Database Security by Default (see engineering-contracts SKILL §17 → postgres-supabase-expert SKILL §R-01 for PostgreSQL/Supabase specifics), code review, ship gates. | `domains/engineering/` |
+| **`business`** | Business & Commercial | Pricing & commercial rules, compliance & regulatory, contracts & SLAs, financial reporting, vendor & partner. | `domains/business/` (phase 2 rollout) |
 | **`product`** | Product Management | PRD, RICE scoring, JTBD, roadmap, tasks, prioritisation, Linear/ClickUp/Jira integration, backlog management. | `domains/product/` |
-| **`ux`** | UI / UX DesignOps | UX discovery, wireframe, hi-fi Figma/PenPot prototype, accessibility (a11y), design tokens, dev-handoff, pixel check. | `domains/ux/` |
+| **`design`** | UI / UX DesignOps | UX discovery, wireframe, hi-fi Figma/PenPot prototype, accessibility (a11y), design tokens, dev-handoff, pixel check. | `domains/ux/` (canonical slug `design`; `ux`→`design` alias, folder rename deferred) |
+| **`engineering`** | Software Engineering (DEFAULT value for new skills without declared domain) | Backend/frontend code, technical architecture, engineering CI/CD, unit/e2e tests, database migrations, Database Security by Default (see engineering-contracts SKILL §17 → postgres-supabase-expert SKILL §R-01 for PostgreSQL/Supabase specifics), code review, ship gates. | `domains/engineering/` |
 | **`devops`** | DevOps & Observability | Deploy, canary rollout, error budget SLO, Grafana, Sentry, Datadog, CI/CD pipeline management, Runbooks, incident management. | `domains/devops/` |
 | **`copywriting`** | Creative Copywriting | High-impact landing hero/CTA copy, PAS/AIDA, sales page, headlines, A/B spec copy, legal pages vs marketing copy. | `domains/copywriting/` |
 | **`social`** | Social Media & paid/organic campaigns | Instagram/TikTok posts, 8-slide carousels, stories, video scripts, Meta/TikTok Ads campaigns, UTMs, audiences, campaign management. | `domains/social/` |
 | **`seo-analytics`** | SEO, Analytics & Optimisation | Keyword research, on-page SEO, technical SEO (sitemap/robots/canonical), schema.org, Lighthouse, GA4/GSC/GTM, Meta Pixel, CRO conversion optimisation. | `domains/seo-analytics/` |
+
+Legacy input aliases (`ux`→`design`, `operation`/`ops`→`devops`, `dev`/`eng`→`engineering`) are normalised by `normalise_domain()`. Source of truth: `DOMAIN_SLUGS` in `che_core/project_layout.py`.
 
 ### Each domain = 5 minimum MANDATORY artifacts
 
 Every domain folder has the structure below. DO NOT break (boilerplate created automatically in phase 2 rollout of remaining domains):
 
 1. **`profile.md`** — Domain persona + hard style rules, house conventions, prohibited patterns. Loaded **AUTOMATICALLY at the start of scrum master BEFORE scope capture** for ANY declared domain (including engineering). NEVER duplicate long persona instructions in each skill's execution prompt; profile is the single source of truth.
-2. **`playbook.md`** — Mandatory NO-SKIP sequence of stages. Function equivalent to engineering ship gates §0.9, now generalised for all 7 domains.
+2. **`playbook.md`** — Mandatory NO-SKIP sequence of stages. Function equivalent to engineering ship gates §0.9, now generalised for all 8 domains.
 3. **`connectors/`** — Configuration per domain external integrations (official CLIs or MCP servers). DO NOT paste raw HTTP here. Follow engineering-contracts §20 EXTERNAL CONNECTORS — OFFICIAL CLI/MCP ONLY (generalisation of §18 GitHub).
-4. **`gates/`** — Domain quality gates (each = PASS/FAIL with numerical THRESHOLD and retry policy equal to §0.9.1 scope gate. Executed MANDATORILY by `/che-ship` §0.9.5 after QA, FOR ALL 7 DOMAINS (no exceptions).
+4. **`gates/`** — Domain quality gates (each = PASS/FAIL with numerical THRESHOLD and retry policy equal to §0.9.1 scope gate. Executed MANDATORILY by `/che-ship` §0.9.5 after QA, FOR ALL 8 DOMAINS (no exceptions).
 5. **`templates/`** — Reusable domain deliverable templates.
 
 ### Frontmatter `domain:` where to declare

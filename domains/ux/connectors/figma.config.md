@@ -85,7 +85,7 @@ substitute a workaround.
 ## Compatibility with §13 Language 4-axis
 
 - Variable names / export filenames = always EN (LANG_CODE).
-- Labels inside design = project-defined LANG_DOCS (e.g.: pt-BR for Flockr Brazil).
+- Labels inside design = project-defined LANG_DOCS (e.g.: pt-BR for the Brazil team).
 - Tokens audit reports = LANG_REPORT = en (for cross-company CI).
 - Conversation with user designer = LANG_CHAT (default en).
 

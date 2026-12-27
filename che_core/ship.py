@@ -53,7 +53,6 @@ BLACKLIST_PATTERNS = [
     "**/screenshots/**",
     "che-review-report.md",
     "che-compliance-report.md",
-    "flockr-review-report.md",
     "reports/**",
     "HCR-*.md",
     "HCR-*.json",

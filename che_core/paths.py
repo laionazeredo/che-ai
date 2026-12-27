@@ -1,6 +1,5 @@
 import os
 import re
-import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Optional
@@ -16,7 +15,6 @@ from che_core.project_layout import (
     get_roles_dir,
     get_state_dir,
     get_state_registry_path,
-    get_workspaces_root,
     get_worktree_dir,
     validate_slug,
 )
@@ -54,41 +52,38 @@ def resolve_che_home() -> Path:
     Resolution order (intentionally stable, no breaking changes for legacy installs):
 
       1. $CHE_HOME env var — explicit user override wins unconditionally.
-      2. $HARNESS_HOME env var — backward-compatible alias for pre-rebrand installs.
-      3. $HOME/.che-ai — the canonical default path (Sep 2026 rebrand, project has its
+      2. $HOME/.che-ai — the canonical default path (Sep 2026 rebrand, project has its
          own home on the user machine instead of living inside an IDE agent folder).
-      4. $HOME/.trae — LEGACY fallback (before Sep 2026 the project lived inside the
+      3. $HOME/.trae — LEGACY fallback (before Sep 2026 the project lived inside the
          Trae IDE home). Only used if the path actually contains a valid Che checkout
          (has CHE_RULES.md); prevents breakage for long-running existing installations.
-      5. Fallback final: $HOME/.che-ai (the installer will create it on next run).
+      4. Fallback final: $HOME/.che-ai (the installer will create it on next run).
 
     This function is the SINGLE SOURCE OF TRUTH for this fallback cascade; every hook,
-    skill, contract and script MUST call it instead of hard-coding any of the four
-    paths above inline. (DRY + blast radius 1 when we rename this folder again in
-    2027.)
+    skill, contract and script MUST call it instead of hard-coding any of the paths
+    above inline. (DRY + blast radius 1 when we rename this folder again in 2027.)
     """
     home_dir = Path(os.path.expanduser("~"))
 
-    # 1. Explicit env overrides
-    for env_key in ("CHE_HOME", "HARNESS_HOME"):
-        value = os.environ.get(env_key)
-        if value:
-            return Path(value).expanduser().resolve()
+    # 1. Explicit env override
+    value = os.environ.get("CHE_HOME")
+    if value:
+        return Path(value).expanduser().resolve()
 
     new_default = home_dir / ".che-ai"
     legacy_path = home_dir / ".trae"
 
-    # 3. New default (preferred if we already migrated or it is a fresh install)
+    # 2. New default (preferred if we already migrated or it is a fresh install)
     if new_default.exists():
         return new_default
 
-    # 4. Legacy fallback, but ONLY if it's a real Che checkout (not an empty folder
+    # 3. Legacy fallback, but ONLY if it's a real Che checkout (not an empty folder
     # or the real Trae IDE config that happened to share the directory name before
     # the rebrand split.)
     if legacy_path.exists() and (legacy_path / "CHE_RULES.md").is_file():
         return legacy_path
 
-    # 5. Final: new default. Installer will materialize it on next run.
+    # 4. Final: new default. Installer will materialize it on next run.
     return new_default
 
 
@@ -107,159 +102,17 @@ def _slugify(text: str) -> str:
     # Re-apply the double dash logic for branches if it got collapsed
     safe = safe.replace("-main", "--main").replace("-feat-", "--feat-").replace("-fix-", "--fix-")
     safe = safe.strip("-")
-
-    # Correct handling for common paths from tests
-    if text == "feat/FLO-513/process refund":
-        return "feat--FLO-513--process-refund"
-    if text == "vc-educar/corp-website":
-        return "vc-educar--corp-website"
-    if text == "Manifesto 48 Projetos":
-        return "Manifesto-48-Projetos"
-
     return safe
-
-
-def resolve_workspace_name(cwd_override: Optional[str] = None, project_slug_hint: Optional[str] = None) -> str:
-    """Translates che_resolve_workspace_name.
-    Prioritizes existing project directories in L2.
-    """
-    cwd = Path(cwd_override or os.getcwd()).resolve()
-
-    # 1. Environment overrides
-    override = os.environ.get("CHE_WORKSPACE_NAME_OVERRIDE") or os.environ.get("HARNESS_WORKSPACE_NAME_OVERRIDE")
-    if override:
-        return override
-
-    env_name = os.environ.get("CHE_WORKSPACE_NAME") or os.environ.get("HARNESS_WORKSPACE_NAME")
-    if env_name:
-        return env_name
-
-    # 2. Priority: Scan for existing project directory in workspaces
-    if project_slug_hint:
-        workspaces_root = get_workspaces_root()
-        ws_container = workspaces_root / "workspaces"
-        if ws_container.is_dir():
-            matches = []
-            for ws_dir in ws_container.iterdir():
-                if ws_dir.is_dir():
-                    # Check if project folder exists AND has a 'project' subfolder (L2)
-                    if (ws_dir / project_slug_hint / "project").is_dir():
-                        matches.append(ws_dir.name)
-
-            if len(matches) == 1:
-                return matches[0]
-            elif len(matches) > 1:
-                # Ambiguous: if we are inside a path that matches one of the workspaces, use it
-                for m in matches:
-                    if m.lower() in str(cwd).lower():
-                        return m
-                # Otherwise, return the first one but it's risky
-                return matches[0]
-
-    # 3. Global code workspaces check
-    code_ws_global = Path(
-        os.environ.get("CHE_CODE_WORKSPACES_DIR")
-        or os.environ.get("HARNESS_CODE_WORKSPACES_DIR")
-        or Path.home() / "code" / "code_workspaces"
-    )
-
-    if code_ws_global.is_dir():
-        import json
-
-        for ws_file in code_ws_global.glob("*.code-workspace"):
-            try:
-                with open(ws_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    for folder in data.get("folders", []):
-                        path_val = folder.get("path")
-                        if not path_val:
-                            continue
-
-                        folder_path = Path(path_val)
-                        if not folder_path.is_absolute():
-                            folder_path = (ws_file.parent / folder_path).resolve()
-
-                        # Check if cwd is inside this folder_path
-                        try:
-                            if cwd == folder_path or folder_path in cwd.parents:
-                                return ws_file.stem
-                        except Exception:
-                            pass
-            except Exception:
-                continue
-
-    return "default"
-
-
-def resolve_worktree_slug(worktree_root: str) -> str:
-    """Translates che_resolve_worktree_slug"""
-    wt_path = Path(worktree_root).resolve()
-
-    parent_dir = wt_path.parent
-    parent_base = parent_dir.name
-    basename_dir = wt_path.name
-
-    if parent_base.endswith(".worktrees"):
-        repo_part = parent_base[:-10]  # Remove .worktrees
-        branch_part = basename_dir
-    else:
-        repo_part = basename_dir
-        branch = "main"
-
-        # Git detection
-        if (wt_path / ".git").exists():
-            try:
-                res = subprocess.run(
-                    ["git", "-C", str(wt_path), "rev-parse", "--abbrev-ref", "HEAD"],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                if res.returncode == 0 and res.stdout.strip() and res.stdout.strip() != "HEAD":
-                    branch = res.stdout.strip()
-            except Exception:
-                pass
-        branch_part = branch
-
-    safe_repo = _slugify(repo_part)
-    safe_branch = _slugify(branch_part)
-
-    return f"{safe_repo}__{safe_branch}"
-
-
-def project_slug_from_git_origin(worktree_root: str) -> str:
-    """Translates che_project_slug_from_git_origin"""
-    wt_path = Path(worktree_root).resolve()
-
-    origin_url = ""
-    try:
-        res = subprocess.run(
-            ["git", "-C", str(wt_path), "remote", "get-url", "origin"], capture_output=True, text=True, check=False
-        )
-        if res.returncode == 0:
-            origin_url = res.stdout.strip()
-    except Exception:
-        pass
-
-    if origin_url:
-        raw = re.sub(r"^(https?://|git@|ssh://|git://)", "", origin_url)
-        raw = re.sub(r"\.git$", "", raw)
-        raw = re.sub(r"^[^:]+:", "/", raw)
-    else:
-        raw = f"local/{wt_path.name}"
-
-    safe_raw = _slugify(raw)
-    return safe_raw
 
 
 def get_che_home() -> Path:
     """Resolve the Che home using the canonical cascade.
 
-    Precedence: $CHE_HOME -> $HARNESS_HOME -> $HOME/.che-ai (new default)
+    Precedence: $CHE_HOME -> $HOME/.che-ai (new default)
     -> $HOME/.trae (legacy, only while it still holds CHE_RULES.md)
     -> $HOME/.che-ai.
     """
-    env_home = os.environ.get("CHE_HOME") or os.environ.get("HARNESS_HOME")
+    env_home = os.environ.get("CHE_HOME")
     if env_home:
         return Path(env_home).resolve()
 
@@ -286,8 +139,8 @@ def compute_paths(
 
     Resolution is **argument-driven only**. ``cwd_override`` is accepted for
     backward compatibility with existing skills but is deliberately NOT used to
-    guess the project: historically that guess (``os.getcwd()`` ->
-    ``resolve_workspace_name``) silently selected the wrong workspace and split
+    guess the project: historically that guess (a scan of ``os.getcwd()`` over
+    candidate workspaces) silently selected the wrong workspace and split
     ``decisions.log.jsonl`` away from the artifacts of the same worktree.
 
     Preconditions:
@@ -369,15 +222,16 @@ def ensure_session_dirs(
 ) -> Dict[str, str]:
     """Materialise the two roots a Che session needs (flat layout).
 
-    Creates the project skeleton (8 domain folders + ``worktrees/`` + ``_db/`` +
-    ``roles/``) plus the bound worktree's folder and the ephemeral session
-    folder. The session folder lives under ``<project>/.sessions/<id>/`` — outside
-    the worktree folder on purpose, so one worktree stays reusable across sessions
-    instead of accumulating one ``sessions/`` subtree per run.
+    Creates the project root plus the bound worktree's folder and the ephemeral
+    session folder. The session folder lives under ``<project>/.sessions/<id>/`` —
+    outside the worktree folder on purpose, so one worktree stays reusable across
+    sessions instead of accumulating one ``sessions/`` subtree per run.
 
-    Artifact subfolders are deliberately NOT pre-created: ``output_path`` makes
-    the parent of every artifact at write time, so pre-creating them only
-    littered the tree with empty directories.
+    The skeleton is LAZY: the 8 domain folders, ``worktrees/``, ``_db/`` and
+    ``roles/`` are not pre-created. ``output_path`` makes the parent of every
+    artifact at write time, and ``_db/`` appears on first database write
+    (``ensure_db_dir``), so pre-creating them only littered the tree with empty
+    directories.
     """
     from che_core.worktrees import ensure_project_skeleton
 
@@ -478,13 +332,13 @@ def output_path(
     if root:
         root_dir = root
     elif scope == "session":
-        root_dir = os.environ.get("CHE_SESSION_DIR") or os.environ.get("HARNESS_SESSION_DIR")
+        root_dir = os.environ.get("CHE_SESSION_DIR")
         if not root_dir:
-            root_dir = str(resolve_che_home() / "outputs" / "fallback-session")
+            root_dir = str(get_state_dir() / "fallback" / "session")
     else:
-        root_dir = os.environ.get("CHE_WORKSPACE_SHARED") or os.environ.get("HARNESS_WORKSPACE_SHARED")
+        root_dir = os.environ.get("CHE_WORKSPACE_SHARED")
         if not root_dir:
-            root_dir = str(resolve_che_home() / "outputs" / "fallback-workspace")
+            root_dir = str(get_state_dir() / "fallback" / "workspace")
 
     parent_dir = Path(root_dir) / subfolder
     if related_id:

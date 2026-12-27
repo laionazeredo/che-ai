@@ -2,8 +2,7 @@
 
 The bias is a *rule*, so deleting it breaks nothing at runtime: planning silently drifts back to
 maximalist solutions and no test goes red. These assertions turn that silence into a CI failure.
-They pin the canonical body, a real reference at every decision point, and the Paperclip mirror —
-not the prose around them.
+They pin the canonical body and a real reference at every decision point — not the prose around them.
 """
 
 from __future__ import annotations
@@ -36,18 +35,6 @@ ORDERED_CRITERIA = ["Smallest first increment", "Most reversible", "Most observa
 
 #: A reference to the canonical rule, tolerant of markdown/backticks around the section sign.
 CANONICAL_REF = re.compile(r"engineering-contracts\W{0,3}§1", re.IGNORECASE)
-
-#: Skills mirrored into the Paperclip package that must carry the same reference.
-PACKAGED_SKILLS = [
-    "che-spec",
-    "che-architect",
-    "che-plan",
-    "che-act",
-    "che-developer",
-    "che-scope-checker",
-    "che-code-review",
-    "che-social-ui-designer",
-]
 
 
 def _read(relative: str) -> str:
@@ -90,15 +77,3 @@ def test_referencing_files_do_not_duplicate_the_canonical_body(relative: str) ->
     restated = [criterion for criterion in ORDERED_CRITERIA if criterion.lower() in lowered]
 
     assert not restated, f"{relative} restates the canonical body instead of referencing it: {restated}"
-
-
-def test_paperclip_package_mirrors_the_canonical_bias() -> None:
-    assert "SIMPLICITY BIAS" in _read("paperclip/package/skills/engineering-contracts/SKILL.md")
-
-
-@pytest.mark.parametrize("skill", PACKAGED_SKILLS)
-def test_paperclip_package_skills_reference_the_bias(skill: str) -> None:
-    packaged = _read(f"paperclip/package/skills/{skill}/SKILL.md")
-
-    assert "simplicity bias" in packaged.lower(), f"packaged {skill} is out of sync with skills/{skill}"
-    assert CANONICAL_REF.search(packaged), f"packaged {skill} lost the engineering-contracts §1 reference"

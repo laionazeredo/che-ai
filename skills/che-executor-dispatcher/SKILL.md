@@ -24,11 +24,11 @@ NO work asset (execution_batches, dev_reports, merge_audits, batch_execution_rep
 Execute EXACTLY:
 
 ```bash
-# 1. Resolve the `che` CLI (owns the 5-tier Che-home cascade)
+# 1. Resolve the `che` CLI (owns the Che-home cascade)
 command -v che >/dev/null 2>&1 || { echo "❌ FATAL: 'che' CLI not found on PATH. HARD STOP without storage boundary. exit 99"; exit 99; }
 
 # 2. SESSION_ID (via SM or derived)
-SESSION_ID="${SESSION_ID:-${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-dispatcher-$(date -u +%Y%m%d-%H%M%S)}}}"
+SESSION_ID="${SESSION_ID:-${CHE_SESSION_ID:-dispatcher-$(date -u +%Y%m%d-%H%M%S)}}"
 RELATED_ID="dispatcher-${WORKTREE_SLUG_CANONICAL:-$(basename "$WORKTREE_ROOT" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g; s/--*/-/g; s/^-//; s/-$//')}"
 
 # 3. Compute canonical paths + ensure dirs

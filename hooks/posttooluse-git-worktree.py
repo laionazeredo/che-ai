@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 # Canonical CHE_HOME resolution cascade: env → ~/.che-ai (new default) → legacy ~/.trae if valid checkout
-_che_home_candidate = os.environ.get("CHE_HOME") or os.environ.get("HARNESS_HOME")
+_che_home_candidate = os.environ.get("CHE_HOME")
 if _che_home_candidate:
     _che_home = Path(_che_home_candidate).expanduser().resolve()
 else:

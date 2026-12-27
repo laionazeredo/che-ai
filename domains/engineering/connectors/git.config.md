@@ -50,7 +50,7 @@ Accepted basic commands:
 - `git stash`, `git stash pop`
 - `git branch`, `git worktree`
 
-### Permitted worktree operations (Flockr standard)
+### Permitted worktree operations (project standard)
 ```bash
 # Create new worktree = isolation per PR / feature (avoids dirty checkout):
 git worktree add -b feat/<slug> ../<repo>.worktrees/feat-<slug> dev

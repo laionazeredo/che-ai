@@ -206,7 +206,6 @@ def test_coverage_names_the_anchors_no_test_mentions(tmp_path: Path) -> None:
 
 
 def test_merge_keeps_previous_behaviours_and_reports_the_delta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("HARNESS_SESSIONS_ROOT", raising=False)
     monkeypatch.setenv("CHE_WORKSPACES_ROOT", str(tmp_path / "che-workspaces"))
     worktree = tmp_path / "wt"
     worktree.mkdir()
@@ -244,7 +243,6 @@ def test_cli_validate_exits_one_on_failure(tmp_path: Path) -> None:
 
 
 def test_project_init_writes_the_constitution_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("HARNESS_SESSIONS_ROOT", raising=False)
     monkeypatch.setenv("CHE_WORKSPACES_ROOT", str(tmp_path / "che-workspaces"))
 
     first = init_project(str(WORKTREE), slug="acme", domain="engineering")
@@ -458,10 +456,9 @@ def test_cli_state_model_rejects_a_malformed_observed_file(tmp_path: Path) -> No
     assert "is unusable" in result.stderr
 
 
-@pytest.mark.parametrize("path", ["skills/che-act/SKILL.md", "paperclip/package/skills/che-act/SKILL.md"])
-def test_the_act_gate_calls_the_command(path: str) -> None:
-    """The gate is only real if the skill that runs it names the command — source and package alike."""
-    text = (WORKTREE / path).read_text(encoding="utf-8")
+def test_the_act_gate_calls_the_command() -> None:
+    """The gate is only real if the skill that runs it names the command."""
+    text = (WORKTREE / "skills/che-act/SKILL.md").read_text(encoding="utf-8")
 
     assert "che spec state-model" in text
     assert "--require-complete" in text

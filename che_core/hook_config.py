@@ -1,7 +1,7 @@
 """Render a host's ``hooks.json``: resolve the checkout placeholder and the command form.
 
 ``hooks.json`` is a template, not a configuration: every IDE surface gets its own rendered copy
-pointing at the checkout that produced it, which is why the file ships with ``__HARNESS_TARGET__``
+pointing at the checkout that produced it, which is why the file ships with ``__CHE_TARGET__``
 in place of a path. POSIX hosts execute the hook script through its shebang; Windows has no
 shebang, so the rendered command has to name an interpreter explicitly.
 
@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Optional, Sequence
 
-PLACEHOLDER = "__HARNESS_TARGET__"
+PLACEHOLDER = "__CHE_TARGET__"
 PLATFORMS = ("posix", "windows")
 
 
@@ -112,7 +112,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="render_hooks.py",
         description="Render hooks.json for one host (placeholder + platform command form).",
     )
-    parser.add_argument("source", help="Template hooks.json (contains __HARNESS_TARGET__).")
+    parser.add_argument("source", help="Template hooks.json (contains __CHE_TARGET__).")
     parser.add_argument("output", help="Where to write the rendered copy.")
     parser.add_argument("--harness", required=True, help="Absolute path of the Che checkout.")
     parser.add_argument(

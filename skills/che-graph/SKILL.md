@@ -181,10 +181,10 @@ Always stable format (parsed by scripts):
     CSS .css = 2.8%                 (120)
     Markdown .md = 4.0%             (172)
   import_hubs_top5 (most imported):
-    1. @flockr/db/src/index.ts        (referenced 142x)
-    2. @flockr/trpc/src/client.ts     (89x)
+    1. @acme/db/src/index.ts        (referenced 142x)
+    2. @acme/trpc/src/client.ts     (89x)
     3. packages/platform/src/lib/stripe.ts (67x)
-    4. @flockr/ui/src/button.tsx      (55x)
+    4. @acme/ui/src/button.tsx      (55x)
     5. packages/platform/src/app/api/trpc/route.ts (41x)
   knowledge_graph_age: 1h 17m  (last refresh: 2026-09-01 18:05 UTC)
 ```

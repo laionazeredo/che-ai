@@ -4,7 +4,8 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List
 
-from che_core.paths import get_che_home, get_workspaces_root
+from che_core.paths import get_che_home
+from che_core.project_layout import get_workspaces_root
 from che_core.registry import get_registry_path, registry_lookup_last
 
 #: Prefix marking a hook that CRASHED, as opposed to one that deliberately allowed the call.

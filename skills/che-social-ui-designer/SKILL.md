@@ -202,7 +202,7 @@ Goal: Extract Tailwind tokens → create variables + 12 atomic components × 4 v
 | **SPEC GATE-1** | Spec: token origin (Tailwind config / from scratch) / mandatory dark mode / 12 default components; approve. | Approved spec saved. |
 | **STAGE C1** | Create 2-mode collection (Light/Dark) → ~60 semantic vars (color/radius/spacing/typography/shadow/opacity). ALWAYS bind via semantic (never raw hex). | 60+ vars created; 2 modes if dark; no raw hex layers; semantic naming (color/brand/50, semantic/bg/primary). |
 | **STAGE C2** | 12 atomic components: Button (5 variants + 3 sizes + disabled) / Card / Input+Textarea (focus ring) + Badge/Avatar/Alert/Toggle/Checkbox/Radio/Select/Modal-header. 4 variants each; SECTION group per component → `create_component`. | 48 variants total; padding/radius bound to vars; focus state via stroke+effects; components created (not just frames). |
-| **STAGE C3** | `design_to_tokens` 3 formats (tailwind/CSS/JSON) → save to `/tokens/` | 3 token files; tailwind output pasted in `packages/ui/tailwind.config` if Flockr exists. |
+| **STAGE C3** | `design_to_tokens` 3 formats (tailwind/CSS/JSON) → save to `/tokens/` | 3 token files; tailwind output pasted in `packages/ui/tailwind.config` if it exists. |
 
 ---
 

@@ -32,6 +32,8 @@ import subprocess
 from pathlib import Path
 from typing import Optional
 
+from che_core.diagnostics import fail
+
 # --- Canonical domains -------------------------------------------------------
 
 #: Canonical domain slugs. These name both the harness playbooks (`domains/<slug>/`)
@@ -65,6 +67,7 @@ _MAX_SLUG_LEN = 63
 #: transition. Relocating them into their owning domain folder is a separate
 #: increment (it would break the skills that reference these paths today).
 PROJECT_DOCS = {
+    "CHE_CONSTITUTION_DOC": "constitution.md",
     "CHE_ARCHITECTURE_DOC": "architecture.md",
     "CHE_PROJECT_PROFILE": "project_profile.md",
     "CHE_PRODUCT_CONTEXT": "product_context.md",
@@ -110,20 +113,13 @@ def normalise_domain(slug: str) -> str:
 def get_workspaces_root() -> Path:
     """Resolve the Che storage root (``~/.che-workspaces`` by default).
 
-    Honours ``CHE_WORKSPACES_ROOT``, then the legacy ``HARNESS_SESSIONS_ROOT``,
-    then the pre-2026 ``~/code/harness-sessions`` layout while it is the only one
-    present.
+    Honours ``CHE_WORKSPACES_ROOT``; otherwise the canonical default.
     """
-    env_root = os.environ.get("CHE_WORKSPACES_ROOT") or os.environ.get("HARNESS_SESSIONS_ROOT")
+    env_root = os.environ.get("CHE_WORKSPACES_ROOT")
     if env_root:
         return Path(env_root).expanduser().resolve()
 
-    old_default = Path.home() / "code" / "harness-sessions"
-    new_default = Path.home() / ".che-workspaces"
-
-    if old_default.is_dir() and not new_default.is_dir():
-        return old_default
-    return new_default
+    return Path.home() / ".che-workspaces"
 
 
 def get_state_dir() -> Path:
@@ -156,6 +152,39 @@ def project_exists(project_slug: str) -> bool:
 
 def get_db_dir(project_slug: str) -> Path:
     return get_project_dir(project_slug) / "_db"
+
+
+#: Orientation file dropped inside ``_db/`` the first time a database is written.
+#: It lives next to the layout authority because it documents the layout, not the
+#: program that fills it.
+DB_README_TXT = """SQLite files managed by Che (FTS5 state store + RAG vector store).
+
+THIS FOLDER IS PROJECT-DURABLE: it survives branch / worktree switches within the same project.
+
+- che_state.sqlite  → FTS5 full-text index over decisions.log + task_graph + specs + envelopes.
+                    SSOT is the filesystem (project docs + worktree shared docs).
+                    Rebuildable at any time: `che state rebuild-index --worktree-root <path>`.
+
+- che_rag.sqlite    → (optional) RAG embeddings vector store (sqlite-vec).
+                    Rebuildable at any time: `che rag build-index <path> --provider=none`.
+
+Portability rules:
+  Export by default DOES NOT include databases. To include: `che export <path> <out> --include-db`.
+  Default limit 250MB for the sum of both; above: generates a SKIPPED.txt file in this folder.
+"""
+
+
+def ensure_db_dir(db_dir: Path) -> Path:
+    """Create the database folder and drop its orientation README on first use.
+
+    ``che project init`` no longer pre-creates an empty ``_db/``; the folder and
+    its README appear the first time a real database is written there. Idempotent.
+    """
+    db_dir.mkdir(parents=True, exist_ok=True)
+    readme = db_dir / "README.txt"
+    if not readme.is_file():
+        readme.write_text(DB_README_TXT, encoding="utf-8")
+    return db_dir
 
 
 def get_roles_dir(project_slug: str) -> Path:
@@ -261,6 +290,21 @@ def assert_no_cwd_dependency(resolved: Path) -> None:
     """
     if not resolved.is_absolute():
         raise AssertionError(f"INVARIANT VIOLATED: resolved storage path is not absolute: {resolved}")
+
+
+def assert_outside_storage_root(candidate: Path) -> None:
+    """Refuse a repository path that falls inside the Che storage root.
+
+    The storage root holds Che state, never user checkouts. A repo bound from inside
+    it welds the two trees together, so a ``git clean`` (or the retention pass) in the
+    storage would flush Che's own data. ``candidate`` is expected already absolute.
+    """
+    root = get_workspaces_root()
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        return
+    fail("REPO_INSIDE_STORAGE_ROOT", path=candidate, root=root)
 
 
 # --- Git ---------------------------------------------------------------------

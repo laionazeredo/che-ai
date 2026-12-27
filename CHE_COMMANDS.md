@@ -25,7 +25,7 @@ The agent MUST recognise these and react immediately.
 | `/che-act` | `che-act` | Worktree preflight → skill executes §0.5 SPEC GATE (auto-invokes che-spec if none Approved) → scope capture + TASK GRAPH. |
 | `/che-parallel` | `che-act` → `che-executor-dispatcher` | Worktree preflight + force_parallel flag + error if not parallelisable. |
 | `/che-ship` | `che-ship` | Worktree preflight + `gh auth` + no-secret-staged check → skill commits/push/PR. |
-| `/che-yolo` | `che-yolo` | Approved SPEC required → `che-act` (`REVIEW_MODE=FINAL`) → manual plan gate → `che-ship` (5 gates enforced) → `che-manual-test-executor` → PR evidence + `gh pr ready`. Stops on any gate block; never merges. |
+| `/che-yolo` | `che-yolo` | Two entries: an Approved SPEC, or a che-context dossier (YOLO generates + approves the SPEC, creates the worktree). → `che-act` (`REVIEW_MODE=FINAL`) → manual plan gate → `che-ship` (5 gates enforced) → `che-manual-test-executor` → PR evidence (images via `gh --attach`, text inline) → bounded review loop → `gh pr ready`. Stops on any gate block; never merges. |
 | `/che-sprint-plan [source] [--start] [--end] [--name] [--parallelism] [--add\|--remove]` | `che-sprint-plan` | Project preflight → triage tickets (ready / needs-clarification / blocked) + dependency map → clarify everything unclear → day-by-day plan with parallel waves (≤ parallelism, default 3) → save `sprint-plan.md` under `~/.che-workspaces/<slug>/sprints/<start>_<end>__<name>/`. Supports `--add`/`--remove` mid-sprint. |
 | `/che-sprint-review [sprint]` | `che-sprint-review` | Project preflight → gather per-task terminal status/dates (GitHub `gh api` · Linear/Airtable MCP · else ask) → verify delivery vs plan → write `sprint-review.md` with per-task report + project metrics (throughput, cycle time, plan accuracy, carry-over, blocker rate). |
 | `/che-fix` | `che-debugger-bugfix` | Worktree preflight + capture 4 required inputs → skill runs scientific debug loop. |
@@ -51,7 +51,7 @@ The agent MUST recognise these and react immediately.
 | `/che-sanitize [--max-age-days=N] [--max-decisions=N] [--dry-run]` | `che_core.state_store` | Sanitize state store: purge old decisions/bindings/sessions + VACUUM. **MANDATORY `--dry-run` default** before effective (flag only passes on 2nd command without dry-run. **Filesystem SSOT INTACT**: reversible purge via `rebuild-index`. |
 | `/che-search "..." [--top-k=N] [--scope=all\|tasks\|specs\|decisions\|envelopes]` | `che_core.state_store` | Full-text search FTS5 + BM25 ranking. Pre-flight: rebuild if DB older than decisions.log mtime. |
 | `/che-rag [build-index|search] [--provider=auto\|none\|openai\|st] [--top-k=N] [--no-hybrid]` | `che_core.rag` | Hybrid RAG BM25(40%) + vector(60%). Incremental build by chunk hash. OPTIONAL sqlite-vec. `none` zero-dep fallback ALWAYS works without pip install. |
-| `/che-knowledge [show\|scaffold\|apply] [--project=<slug>] [--domain=<slug>] [--ops=<json\|@file\|->]` | `che_core.knowledge` | **NEW:** Project knowledge base — `glossary.md` (vocabulary) + `<domain>/conventions.md` (observed practice per domain). Dry-run diff by default; `--no-dry-run --confirm` writes. Feeds the planning (che-architect, che-archeology, che-spec) and execution (che-act) phases. |
+| `/che-brain [show\|scaffold\|capture\|distill\|apply\|ask] [--project=<slug>] [--domain=<slug>] [--text=<s>\|--file=<path>\|--kind=<k>] [--note=<name>] [--ops=<json\|@file\|->] [--query=<s>]` | `che_core.brain` | **NEW:** Project brain — the shared context every session reads. Three parts: `glossary.md` (vocabulary) + `<domain>/conventions.md` (observed practice per domain) + `notes/*.md` (raw capture, one file per note). Two speeds: `capture` drops raw material, `distill` proposes it into glossary/conventions via a dry-run diff (`--no-dry-run --confirm` writes). Feeds the planning (che-architect, che-archeology, che-spec) and execution (che-act) phases. |
 | `/che-figma [mode]` | `che-social-ui-designer` | Alias of `/che-design` — same 4-mode pipeline (Social, UI-UX, Design System, Logo & Branding) with an explicit Figma-backend preference. |
 | `/che-graph [worktree]` | `che-graph` | Local AST knowledge graph over the repo (`refresh` / `query` / `path` / `stats`). No network. |
 | `/che-merge [worktree]` | `che-merge-resolver` | Per-hunk merge-conflict resolution with minimum blast radius; ambiguous hunks always ask. |
@@ -107,9 +107,9 @@ The agent MUST recognise these and react immediately.
 
 ---
 
-## `/che-spec [input_type:ticket|prd-flockr|desc|existing|context] [input_value] [worktree] [slug]`
+## `/che-spec [input_type:ticket|prd|desc|existing|context] [input_value] [worktree] [slug]`
 
-**What it does:** Standalone entry-point for generating or validating a **Che Execution Specification (SPEC)** — anti-hallucination/anti-scope-drift planning artifact that replaces legacy Flockr PRD. Saves DURABLE in `$CHE_WORKSPACE_SHARED/specs/<slug>/<ts>-spec.md` (outside sessions/, outside user worktree). 5 accepted input sources: (A) existing Approved SPEC; (B) Ticket URL (Linear FLO-XXX / ClickUp / GitHub Issue); (C) legacy-project PRD path (.md); (D) brief inline description with iterative prompts; (E) a `che-context` dossier — reuses its file inventory, constraints and risks and does NOT re-ask the questions it already answered.
+**What it does:** Standalone entry-point for generating or validating a **Che Execution Specification (SPEC)** — anti-hallucination/anti-scope-drift planning artifact that replaces legacy PRDs. Saves DURABLE in `$CHE_WORKSPACE_SHARED/specs/<slug>/<ts>-spec.md` (outside sessions/, outside user worktree). 5 accepted input sources: (A) existing Approved SPEC; (B) Ticket URL (Linear FLO-XXX / ClickUp / GitHub Issue); (C) legacy-project PRD path (.md); (D) brief inline description with iterative prompts; (E) a `che-context` dossier — reuses its file inventory, constraints and risks and does NOT re-ask the questions it already answered.
 **When to invoke:** User wants to draft/update a SPEC **before** /che-act, or standalone for planning document, or when SM §0.5 auto-invokes it because no Approved SPEC exists.
 **Agent action on this command:**
 1. IMMEDIATELY call `che-spec` skill.
@@ -123,8 +123,8 @@ The agent MUST recognise these and react immediately.
 5. Append `[SPEC] <slug> <status> saved at <ISO>` in `$CHE_WORKSPACE_SHARED/decisions.log.jsonl`.
 **Syntax examples:**
 ```
-/che-spec input=ticket https://linear.app/flockr/issue/FLO-745 slug=api-fail-closed
-/che-spec input=prd-flockr docs/prd/payments/refunds.md slug=refund-flow
+/che-spec input=ticket https://linear.app/acme/issue/FLO-745 slug=api-fail-closed
+/che-spec input=prd docs/prd/payments/refunds.md slug=refund-flow
 /che-spec input=desc slug=fix-qr-scan "QR scanner does not validate already used ticket"
 /che-spec input=existing slug=api-fail-closed
 ```
@@ -138,7 +138,7 @@ The agent MUST recognise these and react immediately.
 
 ---
 
-## `/che-act [input_type:ticket|prd-flockr|desc] [input_value] [--slug=slug]`
+## `/che-act [input_type:ticket|prd|desc] [input_value] [--slug=slug]`
 
 **What it does:** Triggers the full che flow from Phase 0. **SM §0.5 auto-invokes `/che-spec` automatically if no Approved SPEC exists in worktree**, accepting same input args (ticket/prd/desc) and passing them to che-spec.
 **When to invoke:** User wants to start implementing a feature/bugfix through the simulated Agile team.
@@ -151,8 +151,8 @@ The agent MUST recognise these and react immediately.
 **Syntax examples:**
 ```
 /che-act "Implement Stripe Connect onboarding flow"
-/che-act --slug=feat-stripe-connect input=ticket https://linear.app/flockr/issue/FLO-123
-/che-act input=prd-flockr docs/prd/stripe-connect.md --slug=feat-stripe-connect
+/che-act --slug=feat-stripe-connect input=ticket https://linear.app/acme/issue/FLO-123
+/che-act input=prd docs/prd/stripe-connect.md --slug=feat-stripe-connect
 ```
 
 ---
@@ -263,23 +263,25 @@ Agent action: ask confirmation first.
 
 ---
 
-## `/che-yolo <worktree> <project> [spec] [--qa=minimal|normal|full] [--max-slices=N]`
+## `/che-yolo <project> [worktree] [spec] [--context=<dossier>] [--qa=minimal|normal|full] [--max-slices=N]`
 
-**What it does:** End-to-end autonomous delivery from an **Approved SPEC**: implements every vertical slice (`che-act` with `REVIEW_MODE=FINAL`, one commit per slice), validates the manual test plan, ships a DRAFT PR through the 5 executable gates, executes the plan, posts the evidence on the PR and marks it ready for review.
-**When to invoke:** The SPEC is Approved and you accept reviewing only at the end. This is the one command that removes the per-slice, per-commit and per-setup approvals.
+**What it does:** End-to-end autonomous delivery with **two entry points**. **Mode A** from an **Approved SPEC**: implements every vertical slice (`che-act` with `REVIEW_MODE=FINAL`, one commit per slice), validates the manual test plan, ships a DRAFT PR through the 5 executable gates, executes the plan, attaches the evidence on the PR with `gh pr comment --attach`, runs a bounded post-PR code-review loop (≤5 iterations) and marks the PR ready when CI is green. **Mode B** from a **che-context dossier**: generates the SPEC accepting all defaults, creates the worktree and approves the SPEC, then continues exactly as Mode A.
+**When to invoke:** You accept reviewing only at the end — either the SPEC is already Approved, or you hand a dossier and let YOLO generate and approve the SPEC. This is the one command that removes the per-slice, per-commit and per-setup approvals.
 **Agent action:**
-1. Invoke `che-yolo` skill.
-2. Preflight: worktree + project confirmed; Approved SPEC (never auto-approved); `gh auth status` OK; not on the default branch.
-3. State what runs unattended and which gates still block.
-4. Run: act → manual plan gate → ship → execute plan → PR comment + `gh pr ready` → report.
-**Hard stops:** SPEC not Approved · structural task-graph violation · red slice twice · invalid plan after one repair · any ship gate 🔴 · setup failure · any AC `FAIL`/`BLOCKED`. On a stop, it reports and calls you.
-**Never:** merge, force-push, rewrite slice commits, skip a gate, commit evidence into the repo, or mark a PR ready on unverified behaviour.
+1. Resolve the entry mode (`--context=<dossier>` → Mode B; otherwise Mode A).
+2. Invoke `che-yolo` skill.
+3. Preflight: Mode A → worktree + project confirmed, Approved SPEC (never auto-approved in Mode A); Mode B → project confirmed, worktree created by the skill; `gh auth status` OK **and** `gh pr comment --help` lists `--attach` (gh ≥ 2.99.0 — else STOP and ask to upgrade); not on the default branch.
+4. State what runs unattended and which gates still block.
+5. Run: (Mode B: generate + approve SPEC → create worktree) → act → manual plan gate → ship (also posts the publishable-SPEC comment) → execute plan → PR evidence (images via `gh --attach`, text inline) → review loop (≤5) → `gh pr checks` green → `gh pr ready` → report.
+**Hard stops:** SPEC not Approved (Mode A) · structural task-graph violation · red slice twice · invalid plan after one repair · any ship gate 🔴 · setup failure · any AC `FAIL`/`BLOCKED` · review loop exhausted · CI red. On a stop, it reports and calls you.
+**Never:** merge, force-push, rewrite slice commits, skip a gate, commit evidence into the repo, create a release for evidence, write a local machine path into anything posted to GitHub, or mark a PR ready on unverified behaviour.
 **Windows:** only `che`, `gh` and `git` are used — no bash-only utilities, no `eval`; paths come from `che output_path`.
 **Syntax examples:**
 ```
-/che-yolo /abs/path/to/worktree acme
-/che-yolo /abs/path/to/worktree acme --qa=normal --max-slices=6
-/che-yolo /abs/path/to/worktree acme /abs/specs/20261120-spec.md
+/che-yolo acme /abs/path/to/worktree
+/che-yolo acme /abs/path/to/worktree --qa=normal --max-slices=6
+/che-yolo acme /abs/path/to/worktree /abs/specs/20261120-spec.md
+/che-yolo acme --context=/abs/context/20261227-dossier.md
 ```
 
 ---
@@ -348,7 +350,7 @@ Agent action: ask confirmation first.
 
 ```
 /che-explain https://github.com/myorg/myrepo/pull/42
-/che-explain https://linear.app/flockr/issue/FLO-745
+/che-explain https://linear.app/acme/issue/FLO-745
 /che-explain FLO-745 --deep
 /che-explain --worktree /abs/path/to/worktree
 /che-explain --worktree /abs/path --base origin/dev --deep
@@ -378,7 +380,7 @@ Agent action: ask confirmation first.
 **Syntax examples:**
 
 ```
-/che-context https://linear.app/flockr/issue/FLO-745
+/che-context https://linear.app/acme/issue/FLO-745
 /che-context FLO-745 --deep
 /che-context "Refund flow must fail closed when the PSP times out"
 /che-context /abs/docs/prd/refunds.md --worktree /abs/path/to/worktree

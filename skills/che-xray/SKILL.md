@@ -105,7 +105,7 @@ Auto-detects (grep + glob heuristics):
 - **3-Layer Architecture?** `*Router.* + *Service.* + *Repository.*` files exist in ≥2 places → Router→Service→Repository pattern
 - **Test location**: global `tests/` OR co-located `__tests__/` OR side-by-side `*.test.ts`?
 - **Env var parsing**: `zod` + schema exists? → validated safe parsing; `.env.example` exists?
-- **Structured Logger?** Search for `pino`, `winston`, `bunyan`, `@flockr/logger` OTel fields pattern
+- **Structured Logger?** Search for `pino`, `winston`, `bunyan`, `@acme/logger` OTel fields pattern
 - **Commit convention**: `.husky/commit-msg`? → conventional; `cz`/commitlint config?
 - **i18n** (if any): `next-intl`, `i18next` messages dirs detected?
 
@@ -239,15 +239,15 @@ root/
 DO NOT fill the chat with lines. Return 10 compact lines at the end:
 
 ```
-[che-xray] ✅ DONE — project_flockr--Lumos (registry: ~/code/che-sessions/.registry/projects/...)
+[che-xray] ✅ DONE — project_acme--Lumos (registry: ~/code/che-sessions/.registry/projects/...)
   ├─ Structure: NX-MONOREPO PNPM workspaces · 2 apps · 8 shared packages
   ├─ Stack: TS v5 + Next.js 16 (RSC) · TypeORM v0.3 · Postgres · Redis · Stripe
   ├─ Architecture: Router→Service→Repository YES (14 routers detected)
   ├─ Tests: Vitest + Playwright · 0 unit files / 14 E2E specs
-  ├─ Data layer: @flockr/db packages · 38 migrations · Supabase RLS
+  ├─ Data layer: @acme/db packages · 38 migrations · Supabase RLS
   ├─ Auth: Auth.js v5 + cookie JWT session
   ├─ CI/CD: GitHub Actions → Vercel deploy 2 apps
-  ├─ ⚠️  2 RED FLAGS: (1) @flockr/db god package 2.3k files (2) no unit tests
+  ├─ ⚠️  2 RED FLAGS: (1) @acme/db god package 2.3k files (2) no unit tests
   ├─ Knowledge graph: graphify v0.9.53 OK (4286 files indexed)
   └─ ── Next step: now run /che-onboarding to fill in product, roadmap, manual architecture
 ```

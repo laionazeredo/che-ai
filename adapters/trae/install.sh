@@ -19,7 +19,7 @@
 #   • commands/<cmd>.md            → $CHE_REPO/commands/<cmd>.md  (per item)
 #   • skills/<skill>/              → $CHE_REPO/skills/<skill>/    (per item)
 #   • hooks/<hook>.py              → $CHE_REPO/hooks/<hook>.py    (per item)
-#   • hooks.json                   → RENDERED (__HARNESS_TARGET__ → $CHE_REPO)
+#   • hooks.json                   → RENDERED (__CHE_TARGET__ → $CHE_REPO)
 #
 # Safety contract:
 #   • Never deletes. Never overwrites a real (non-symlink) file silently: a real
@@ -172,7 +172,7 @@ for hook_file in "$CHE_REPO"/hooks/*.py; do
 done
 
 # 5. Render hooks.json with absolute paths to THIS checkout ($CHE_REPO).
-#    Source of truth = $CHE_REPO/hooks.json (contains __HARNESS_TARGET__).
+#    Source of truth = $CHE_REPO/hooks.json (contains __CHE_TARGET__).
 HOOKS_CONFIG="$TRAE_HOME/hooks.json"
 RENDERED_HOOKS="$(mktemp)"
 trap 'rm -f "$RENDERED_HOOKS"' EXIT

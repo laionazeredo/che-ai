@@ -18,11 +18,11 @@ description: "Queries, filters, summarizes, exports, and audits Che decisions.lo
 1. **Worktree absolute path known.** If not → ASK user; NEVER guess.
 2. **Source contracts first (STORAGE BOUNDARY PREFLIGHT, MANDATORY even for read-only skill):**
    ```bash
-   # 1. Resolve the `che` CLI (owns the 5-tier Che-home cascade)
+   # 1. Resolve the `che` CLI (owns the Che-home cascade)
    command -v che >/dev/null 2>&1 || { echo "❌ FATAL: 'che' CLI not found on PATH. Aborting."; exit 98; }
 
    # 2. SESSION_ID (if not defined by orchestrator)
-   SESSION_ID="${SESSION_ID:-${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-decisions-$(date -u +%Y%m%d-%H%M%S)}}}"
+   SESSION_ID="${SESSION_ID:-${CHE_SESSION_ID:-decisions-$(date -u +%Y%m%d-%H%M%S)}}"
 
    # 3. Canonical paths for this session
    if [[ -z "${CHE_SESSION_DIR}" ]]; then

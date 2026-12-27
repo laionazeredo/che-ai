@@ -89,8 +89,3 @@ def test_che_commands_advertised_count_matches_the_table() -> None:
     advertised, actual = _category_a_counts(_read("CHE_COMMANDS.md"))
 
     assert advertised == actual, f"CHE_COMMANDS.md advertises {advertised} heavy commands but lists {actual} rows"
-
-
-@pytest.mark.parametrize("skill", ["che-simplify", "che-refactor"])
-def test_paperclip_package_mirrors_the_skills(skill: str) -> None:
-    assert skill in _read(f"paperclip/package/skills/{skill}/SKILL.md")

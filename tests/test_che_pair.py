@@ -2,7 +2,7 @@
 
 che-pair is a *process* rule: if the loop bounds or the citation requirement are deleted, nothing
 fails at runtime and the dev<->skeptic loop can spin forever. These assertions pin the contract
-anchors, the wiring into che-act and che-developer, and the Paperclip mirror.
+anchors and the wiring into che-act and che-developer.
 """
 
 from __future__ import annotations
@@ -57,7 +57,3 @@ def test_envelope_carries_slices_and_deferred_list() -> None:
 
     assert "Vertical Slices" in envelope
     assert "deferred by design" in envelope.lower()
-
-
-def test_paperclip_package_mirrors_the_pair() -> None:
-    assert "Max 2 rounds per slice" in _read("paperclip/package/skills/che-pair/SKILL.md")

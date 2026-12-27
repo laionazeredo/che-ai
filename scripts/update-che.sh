@@ -43,11 +43,9 @@ set -euo pipefail
 
 APPLY=0
 TARGET="${HOME}/.che-ai"
-# Backward-compat auto-detect (Sep 2026 rebrand). Same cascade as install-che.sh.
+# Auto-detect (Sep 2026 rebrand). Same cascade as install-che.sh.
 if [ -n "${CHE_HOME:-}" ]; then
   TARGET="${CHE_HOME}"
-elif [ -n "${HARNESS_HOME:-}" ]; then
-  TARGET="${HARNESS_HOME}"
 elif [ ! -e "$TARGET" ] && [ -f "${HOME}/.trae/CHE_RULES.md" ]; then
   TARGET="${HOME}/.trae"
 fi

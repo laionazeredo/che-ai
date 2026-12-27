@@ -40,7 +40,7 @@ def _resolve_che_home(che_home: Optional[Path] = None) -> Path:
         if _is_che_home(cand):
             return cand
     raise FileNotFoundError(
-        "No Che checkout found. Looked at $CHE_HOME, $HARNESS_HOME, ~/.che-ai and ~/.trae. "
+        "No Che checkout found. Looked at $CHE_HOME, ~/.che-ai and ~/.trae. "
         "Use --che-home /path/to/checkout to provide it explicitly."
     )
 

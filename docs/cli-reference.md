@@ -17,7 +17,7 @@
 4. [State & Memory (SQLite FTS5)](#4-state--memory-sqlite-fts5)
 5. [Task Graph Engine](#5-task-graph-engine)
 6. [RAG (Hybrid Search)](#6-rag-hybrid-search)
-6.5. [Project Knowledge](#65-project-knowledge)
+6.5. [Project Brain](#65-project-brain)
 6.6. [Review Rule Resolution](#66-review-rule-resolution)
 6.7. [SPEC Validation, Traceability and As-Built](#67-spec-validation-traceability-and-as-built)
 6.8. [Test Freeze](#68-test-freeze)
@@ -33,7 +33,7 @@
 
 > ⚠️ **This CLI does NOT replace in-IDE slash commands. It is the structural administrative sidecar that complements them.**
 >
-> `/che-project`, `/che-spec`, `/che-act`, `/che-ship`, `/che-review`, `/che-graph` **(built-in) plus community custom skills (examples: `/figma-pixel-check`, `/flockr-*`, `/my-company-*`) continue to exist and are maintained**. They remain the recommended entry point for flows that require LLM reasoning (spec authoring, implementation loops, code review, PR gating) — **used inside Claude Code by default**.
+> `/che-project`, `/che-spec`, `/che-act`, `/che-ship`, `/che-review`, `/che-graph` **(built-in) plus community custom skills (examples: `/figma-pixel-check`, `/my-company-*`) continue to exist and are maintained**. They remain the recommended entry point for flows that require LLM reasoning (spec authoring, implementation loops, code review, PR gating) — **used inside Claude Code by default**.
 >
 > Use **this `che-ai` CLI** for team bootstrap, project & worktree admin, CI wiring, trash-safe operations, offline state work, bulk listing, and portable export/import. A standard team flow is: `che project init <repo> --slug <slug>` + `che worktree add <repo> --project <slug> --name main` (terminal or CI setup) → `/che-spec` (IDE agent) → `/che-act` (IDE agent) → `/che-ship` (IDE agent).
 
@@ -137,7 +137,7 @@ che update --che-home /path/to/checkout
 
 What it does, in order:
 
-1. Resolves the checkout (`$CHE_HOME` → `$HARNESS_HOME` → `~/.che-ai` → `~/.trae`) and refuses
+1. Resolves the checkout (`$CHE_HOME` → `~/.che-ai` → `~/.trae`) and refuses
    anything that is not a Che install.
 2. Fetches the remote and reports the incoming commits.
 3. `git merge --ff-only` onto the remote's default branch.
@@ -203,7 +203,7 @@ pip uninstall che-ai
 | `task`         | `list`, `show`, `resume`, `set-status`, `graph-summary`             | Worktree | Terminal CLI |
 | `state`        | `rebuild-index`, `query`, `search`, `sanitize`                      | Project  | Terminal CLI |
 | `rag`          | `build-index`, `search`                                             | Project  | Terminal CLI |
-| `knowledge`    | `scaffold`, `show`, `apply`                                         | Project  | Terminal CLI |
+| `brain`        | `scaffold`, `show`, `capture`, `distill`, `apply`, `ask`            | Project  | Terminal CLI |
 | `export`       | (project → portable `.tar.gz`)                                      | Project  | Terminal CLI |
 | `import`       | (portable `.tar.gz` → project)                                      | Project  | Terminal CLI |
 | `eject`        | `plan`, `trash-list`, `restore`                                     | All      | Terminal CLI |
@@ -757,20 +757,33 @@ che rag search      ~/code/my-company/web-app "RLS policy on events"
 
 ---
 
-## 6.5 Project Knowledge
+## 6.5 Project Brain
 
-The durable, agent-maintained record of **how a project works**: `glossary.md` (vocabulary) plus one
-`conventions.md` per domain. Both live under the project folder (`~/.che-workspaces/<slug>/`), never
-inside the user worktree. Every mutation is previewed as a unified diff and only written with
-`--no-dry-run --confirm`.
+The shared, agent-maintained context of a project — what every session reads before it plans or
+writes. It has three parts under the project folder (`~/.che-workspaces/<slug>/`), never inside the
+user worktree: `glossary.md` (vocabulary), one `conventions.md` per domain (observed practice), and
+`notes/` (raw capture, one Markdown file per note).
+
+Two speeds. **Capture** drops raw material (a meeting, a doc, a loose question) into `notes/`
+verbatim, with no formatting demand. **Distil** proposes that raw material into the glossary and
+conventions. Every distil is previewed as a unified diff and only written with `--no-dry-run --confirm`.
 
 ```bash
-che knowledge scaffold --project my-app --domain engineering    # writes the 11-section skeleton
-che knowledge show     --project my-app                         # glossary + domains inventory
-che knowledge show     --project my-app --domain engineering     # one domain's conventions
-che knowledge apply    --project my-app --ops ops.json           # dry-run: prints the diff, writes nothing
-che knowledge apply    --project my-app --ops ops.json --no-dry-run --confirm
+che brain capture    --project my-app --kind meeting --text "We settled on integer pence."
+che brain capture    --project my-app --file meeting-notes.md --source "2026-03-04 standup"
+che brain show       --project my-app                          # domains + glossary + notes + open questions
+che brain show       --project my-app --domain engineering      # one domain's conventions
+che brain ask        --project my-app --query "pence"           # search glossary, conventions and notes
+che brain scaffold   --project my-app --domain engineering       # writes the 11-section conventions skeleton
+che brain apply      --project my-app --ops ops.json --note 20260304-101500-pricing   # dry-run: prints the diff, writes nothing
+che brain apply      --project my-app --ops ops.json --note 20260304-101500-pricing --no-dry-run --confirm
+che brain distill    --project my-app --note 20260304-101500-pricing   # mark the note as distilled
 ```
+
+`capture` takes `--text`, `--file <path>` (or `-`/omitted for stdin), `--title`, `--kind`
+(`meeting` | `doc` | `question` | `note`, default `note`) and `--source`. It writes
+`notes/<YYYYMMDD-HHMMSS>-<slug>.md` with a front-matter block (`type`, `date`, `source`, `status: raw`).
+`distill` flips a note's `status` to `distilled`; `apply --note <name>` does it in the same call.
 
 `--ops` accepts inline JSON, `@path/to/file.json`, or `-` for stdin. A change set is an object with
 `glossary` and/or `conventions` lists:
@@ -787,8 +800,9 @@ che knowledge apply    --project my-app --ops ops.json --no-dry-run --confirm
 ```
 
 Glossary ops: `insert` | `update` | `delete`. Conventions ops: `update_topic` | `insert_topic`.
-Inserting an existing term/topic, or updating/deleting a missing one, fails with `KNOWLEDGE_CONFLICT`
-and leaves the document untouched. A malformed change set fails with `KNOWLEDGE_INPUT_INVALID`.
+Inserting an existing term/topic, or updating/deleting a missing one, fails with `BRAIN_CONFLICT`
+and leaves the document untouched. Empty note text, an unknown `--kind`, or a malformed change set
+fails with `BRAIN_INPUT_INVALID`.
 
 ---
 

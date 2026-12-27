@@ -246,7 +246,7 @@ foreach ($collection in $collections) {
 }
 
 # hooks.json is a rendered copy, never a link: the source is a template holding
-# __HARNESS_TARGET__ and a platform-specific command form.
+# __CHE_TARGET__ and a platform-specific command form.
 $python = Get-PythonInvocation
 $renderer = [System.IO.Path]::Combine($CheRepo, 'scripts', 'render_hooks.py')
 $rendered = Join-Path ([System.IO.Path]::GetTempPath()) ("che-hooks-" + [guid]::NewGuid().ToString('N') + '.json')

@@ -56,7 +56,7 @@ corepack pnpm exec playwright install chromium
 
 ```bash
 # [STEP 1/3] Build app (Next.js) — required for static pages
-corepack pnpm nx run @flockr/platform:build
+corepack pnpm nx run @acme/platform:build
 
 # [STEP 2/3] Run @axe-core/cli pointing to page (URL or built HTML)
 #     EXPLICIT ruleset = wcag22aa (never mixed with default "best practices")
