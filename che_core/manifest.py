@@ -306,6 +306,24 @@ COMMAND_SEMANTICS: Dict[str, Dict[str, Any]] = {
         "requires_bound_worktree": False,
         "output": "json",
     },
+    "project audit": {
+        "summary": "Read-only diagnostic of the storage root: projects, sizes and reclaimable waste.",
+        "mutates": False,
+        "requires_bound_worktree": False,
+        "output": "json",
+    },
+    "project prune": {
+        "summary": "Move reclaimable cruft to .trash/ (never deleted). Dry-run by default; needs --confirm to apply.",
+        "mutates": True,
+        "requires_bound_worktree": False,
+        "output": "json",
+    },
+    "project trash-purge": {
+        "summary": "Permanently delete trash entries older than --older-than. Dry-run by default; needs --confirm to apply.",
+        "mutates": True,
+        "requires_bound_worktree": False,
+        "output": "json",
+    },
     # --- skill discovery --------------------------------------------------------
     "skills list": {
         "summary": "Resolve effective skills across project > repository > global, with shadowed duplicates.",
@@ -338,22 +356,40 @@ COMMAND_SEMANTICS: Dict[str, Dict[str, Any]] = {
         "requires_bound_worktree": False,
         "output": "json",
     },
-    # --- project knowledge ------------------------------------------------------
-    "knowledge scaffold": {
-        "summary": "Create a domain's conventions.md from the canonical knowledge skeleton. Idempotent.",
+    # --- project brain ----------------------------------------------------------
+    "brain scaffold": {
+        "summary": "Create a domain's conventions.md from the canonical brain skeleton. Idempotent.",
         "mutates": True,
         "requires_bound_worktree": False,
         "output": "prose",
     },
-    "knowledge show": {
-        "summary": "Read the project's durable knowledge: glossary + per-domain conventions.",
+    "brain show": {
+        "summary": "Read the brain: the per-domain inventory, glossary, captured notes and open questions.",
         "mutates": False,
         "requires_bound_worktree": False,
         "output": "prose",
     },
-    "knowledge apply": {
-        "summary": "Preview (dry-run) or apply a knowledge change set. Dry-run unless --no-dry-run --confirm.",
+    "brain capture": {
+        "summary": "Drop a raw note (text, file or stdin) into the project's notes/ as one Markdown file.",
         "mutates": True,
+        "requires_bound_worktree": False,
+        "output": "prose",
+    },
+    "brain distill": {
+        "summary": "Mark a captured note as distilled, after its content reached the glossary/conventions.",
+        "mutates": True,
+        "requires_bound_worktree": False,
+        "output": "prose",
+    },
+    "brain apply": {
+        "summary": "Preview (dry-run) or apply a brain change set. Dry-run unless --no-dry-run --confirm.",
+        "mutates": True,
+        "requires_bound_worktree": False,
+        "output": "prose",
+    },
+    "brain ask": {
+        "summary": "Search the whole brain (glossary, every convention, every note) for a query string.",
+        "mutates": False,
         "requires_bound_worktree": False,
         "output": "prose",
     },

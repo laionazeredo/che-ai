@@ -12,13 +12,13 @@ description: "Orchestrates the full Agile simulated team: scope capture, TASK GR
 > - Nx/pnpm for task target hints: `_shared_checklists/NX_PNPM_COMMON.md`
 > - Security/PII validation gates for compliance handoff: `_shared_checklists/SECURITY_PII_COMMON.md`
 
-## §K PROJECT KNOWLEDGE STEP (execution — consume + propose)
+## §K PROJECT BRAIN STEP (execution — consume + propose)
 
 Runs at the phase boundary. Ask: **any new term, or any term to update or remove?** Load the conventions of
-the domains in play with `che knowledge show --project <slug> --domain <domain>` and apply them; if nothing
-exists, this is a **no-op** — skip it. Propose changes with `che knowledge apply --ops @ops.json`
+the domains in play with `che brain show --project <slug> --domain <domain>` and apply them; if nothing
+exists, this is a **no-op** — skip it. Propose changes with `che brain apply --ops @ops.json`
 (dry-run), show the diff, and gate on **keep / alter / revert** before `--no-dry-run --confirm`.
-Full contract: `che-knowledge` skill §6.
+Full contract: `che-brain` skill §7.
 
 This is the **top-level orchestrator skill** for the global engineering che.
 It represents the Scrum Master role in the simulated Agile team.
@@ -35,7 +35,7 @@ If ANY check below fails, **STOP and resolve with user before proceeding.**
 > **One session = ONE worktree by default. DOUBT = ASK. Never guess. Never silent cross-worktree ops.**
 
 1. **Read existing binding FIRST from Level 1 GLOBAL INDEX (chicken-and-egg resolver):** Read `$CHE_REGISTRY_PATH` (exported by `che compute_paths`). Look for LAST entry with:
-   - `SESSION_ID: <effective-session-id (${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-$SESSION_ID}})>` AND `STATUS: BOUND`. If found → use its `WORKTREE_ROOT` as default binding proposal for this session; jump to step 3 only if user explicitly says "switch".
+   - `SESSION_ID: <effective-session-id (${CHE_SESSION_ID:-$SESSION_ID})>` AND `STATUS: BOUND`. If found → use its `WORKTREE_ROOT` as default binding proposal for this session; jump to step 3 only if user explicitly says "switch".
 2. **Binding decision PRECEDENCE (STOP first match):**
    a. **Explicit user mention:** user said "worktree X" or gave path → PROPOSE binding to X, confirm once.
    b. **Open files / context:** all user-open files inside one worktree → PROPOSE that worktree. (≥2 worktrees → fall 2c.)
@@ -44,7 +44,7 @@ If ANY check below fails, **STOP and resolve with user before proceeding.**
 3. **After user confirms worktree (no existing BOUND for this SESSION_ID in registry):** WRITE INTO BOTH LEVELS (§19 2-LEVEL LAYOUT) — atomically:
    a. **Level 1 (GLOBAL INDEX append-only JSONL):** DO NOT use manual Edit/Write. Use UNIQUE OFFICIAL HELPER: `che registry_append <EFFECTIVE_SESSION_ID> BOUND <WORKTREE_ROOT> '{payload json}'`. NEVER overwrite existing BOUND entries (keep history append-only). Helper performs automatic sha256 dedup + JSON safe sort_keys. **Also runs AUTOMATIC cleanup of legacy artifacts INSIDE the worktree: anything that is legacy .trae/, decisions.log, task_graph etc is moved OUTSIDE to backup in $CHE_WORKSPACE_SHARED/legacy_binding_cleanup/<ts>/. Optional payload fields: workspace_name, worktree_slug, branch, friendly_name, che_session_dir, che_workspace_shared, workspace_file, reason, flags:{LANG_PT_CHECK:ENABLED|DISABLED}. Schema _v:1 per line.**
       ```
-      SESSION_ID: <effective-session-id (${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-$SESSION_ID}})>
+      SESSION_ID: <effective-session-id (${CHE_SESSION_ID:-$SESSION_ID})>
       WORKTREE_ROOT: <absolute path>
       TASK_ID: <slug or "manual">
       BOUND_AT: <ISO timestamp>
@@ -105,18 +105,18 @@ $CHE_SESSION_DIR       (ephemeral per-session, OUTSIDE worktree)
 
 Where:
 - `<task-id>` slug now goes inside `CHE_WORKSPACE_SHARED/tasks/<task-id>/` subdir when needed (not a folder inside worktree).
-- Before ANY file writes: resolve paths via the `che` CLI: `eval "$(che compute_paths "$WORKTREE_ROOT" "${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-$SESSION_ID}}" --cwd "$PWD")"`. Never hardcode, and never reimplement the Che-home cascade in bash.
-- Run `che ensure_dirs "$WORKTREE_ROOT" "${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-$SESSION_ID}}" --cwd "$PWD"` immediately after binding decision. Creates 2 directory trees **strictly outside user's worktree** — `che assert_outside_worktree` HARD-STOPs (exit 99) if any resolved path falls inside the worktree (for example if user set CHE_SESSIONS_ROOT wrong). MORATORIUM: never write generated files under `<WORKTREE_ROOT>/.trae/*` — and NEVER write generated files under ANY OTHER path inside `<WORKTREE_ROOT>` (entire worktree root, not just `.trae/`). UNIQUE exception: user explicitly asks VERBATIM for a specific file to be saved there.
+- Before ANY file writes: resolve paths via the `che` CLI: `eval "$(che compute_paths "$WORKTREE_ROOT" "${CHE_SESSION_ID:-$SESSION_ID}" --cwd "$PWD")"`. Never hardcode, and never reimplement the Che-home cascade in bash.
+- Run `che ensure_dirs "$WORKTREE_ROOT" "${CHE_SESSION_ID:-$SESSION_ID}" --cwd "$PWD"` immediately after binding decision. Creates 2 directory trees **strictly outside user's worktree** — `che assert_outside_worktree` HARD-STOPs (exit 99) if any resolved path falls inside the worktree (for example if user set CHE_SESSIONS_ROOT wrong). MORATORIUM: never write generated files under `<WORKTREE_ROOT>/.trae/*` — and NEVER write generated files under ANY OTHER path inside `<WORKTREE_ROOT>` (entire worktree root, not just `.trae/`). UNIQUE exception: user explicitly asks VERBATIM for a specific file to be saved there.
 
 ### 0.2.1 MANDATORY STORAGE PREFLIGHT (run immediately after binding decision 0.1, BEFORE first write)
 
 BEFORE writing ANY file (binding.md, task_graph, decisions, envelope, any report), execute EXACTLY these 5 steps ONCE per session:
 
 ```bash
-# Resolve the `che` CLI — it owns the 5-tier Che-home cascade (CHE_HOME → HARNESS_HOME
+# Resolve the `che` CLI — it owns the Che-home cascade (CHE_HOME
 # → ~/.che-ai → legacy ~/.trae iff CHE_RULES.md exists → ~/.che-ai fallback).
 command -v che >/dev/null 2>&1 || { echo "❌ FATAL: 'che' CLI not found on PATH. Zero writes without storage boundary. exit 98"; exit 98; }
-SESSION_ID="${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-fallback-sm-session}}"
+SESSION_ID="${CHE_SESSION_ID:-fallback-sm-session}"
 if [ -n "${WORKTREE_ROOT:-}" ] && [ -d "$WORKTREE_ROOT" ]; then
   eval "$(che compute_paths "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD")"
   che ensure_dirs "$WORKTREE_ROOT" "$SESSION_ID" --cwd "$PWD"
@@ -174,7 +174,7 @@ b) The Level 1 registry BOUND entry for the current `SESSION_ID` already contain
 
 **Execution logic:**
 1. Extract `TID` value: if (a) → use flag value; if (b) → use `flags.ACTIVE_TASK_ID` from BOUND entry payload.
-2. Run: `RESULT=$(che task resume "$WORKTREE_ROOT" "$TID" "${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-$SESSION_ID}}" --json)` — this call handles all internal work: re-bind registry with ACTIVE_DOMAIN/ACTIVE_TASK_ID flags, append TASK_RESUME decision, validate task readiness (deps + handoff), auto-load envelope domain's profile/playbook/gates, and return `{ready, domain, recommended_action:{slash_command, description}, expert_skills[]}`.
+2. Run: `RESULT=$(che task resume "$WORKTREE_ROOT" "$TID" "${CHE_SESSION_ID:-$SESSION_ID}" --json)` — this call handles all internal work: re-bind registry with ACTIVE_DOMAIN/ACTIVE_TASK_ID flags, append TASK_RESUME decision, validate task readiness (deps + handoff), auto-load envelope domain's profile/playbook/gates, and return `{ready, domain, recommended_action:{slash_command, description}, expert_skills[]}`.
 3. If `RESULT.ready == false`: STOP. Show pending blockers list (which parent tasks not DONE, which handoff_output files missing). Offer user: "(A) Continue anyway (log SPEC-OVERRIDE equivalent TASK-OVERRIDE to decisions) / (B) Stop here and run parent tasks first".
 4. If `RESULT.ready == true`: Display returned `recommended_action` prominently. Example UX output:
    ```
@@ -188,11 +188,11 @@ b) The Level 1 registry BOUND entry for the current `SESSION_ID` already contain
 
 ---
 
-### 0.3 Domain Context Auto-Load (Three-Layer Domains v2.1 · 7 physical domains WITHOUT exception)
+### 0.3 Domain Context Auto-Load (Three-Layer Domains v2.1 · 8 canonical domains WITHOUT exception)
 
 Runs **AFTER** binding 0.1 + contract path resolution + 0.25 Task Resume hook (if ran), **BEFORE** §0.5 Approved SPEC gate and §1 scope capture.
 
-Purpose: Automatically load domain persona/rules and playbook into session context BEFORE asking any scope capture questions — for **ALL 7 domains including `engineering`**. Guarantees domain-specific hard rules (WCAG, design tokens, contracts §1-21 engineering quickref, SEO thresholds, copy length) are enforced from minute 0, not retroactively at ship gate.
+Purpose: Automatically load domain persona/rules and playbook into session context BEFORE asking any scope capture questions — for **ALL 8 domains including `engineering`**. Guarantees domain-specific hard rules (WCAG, design tokens, contracts §1-21 engineering quickref, SEO thresholds, copy length) are enforced from minute 0, not retroactively at ship gate.
 
 **HIGH-PRECEDENCE OVERRIDE (from §0.25):** If step 0.25 ran and returned a non-`engineering` `envelope.domain` → SKIP steps 1, 2, 3 below and use that value directly. Only fall through to 1→2→3 if task envelope domain was explicitly `engineering` OR §0.25 did not run.
 
@@ -201,7 +201,7 @@ Execution logic (in order — STOP at first match):
 2. **Fallback project registry domains array:** If `domain:` field is empty/null/absent in SPEC, read Level 1.5 registry `domains: [ ]` array at `$CHE_HOME/bindings/project_registry.json` (if it exists) for bound worktree project. Take FIRST non-null entry if present.
 3. **Default fallback:** If both 1 and 2 returned `null` → **canonical default value = `engineering`** (no more "silent skip").
 4. **ALL domains ALWAYS load (no SKIP, no conditional):**
-   a. Check if folders exist: `${CHE_HOME:-$HOME/.che-ai}/domains/<domain>/` → SHOULD exist for all 7 canonical. If not → WARN "Domain <slug> referenced but folder `domains/<slug>/` doesn't exist yet (phase 2 rollout). Proceeding with fallback engineering profile only for this session." → ignores c/d but continues (phase 2 compatibility).
+   a. Check if folders exist: `${CHE_HOME:-$HOME/.che-ai}/domains/<domain>/` → SHOULD exist for all 8 canonical. If not → WARN "Domain <slug> referenced but folder `domains/<slug>/` doesn't exist yet (phase 2 rollout). Proceeding with fallback engineering profile only for this session." → ignores c/d but continues (phase 2 compatibility).
    b. **Read and inject profile.md:** Read `${CHE_HOME:-$HOME/.che-ai}/domains/<domain>/profile.md`. Append full content verbatim to session context preamble (same level as engineering-contracts §1-21). Agent MUST follow all Forbidden Patterns + Hard Rules in profile with same precedence as §14 Conventional Commits.
    c. **Read and inject playbook.md:** Read `${CHE_HOME:-$HOME/.che-ai}/domains/<domain>/playbook.md`. Append to session context. Steps listed in playbook are treated as REQUIRED PRECONDITIONS before §1 scope capture for domain-specific tasks.
    d. **Register mandatory gates list for downstream §0.9.5 ship:** Parse playbook YAML frontmatter key `gate_files_required: [ ... ]`. Store in session state `SESSION_DOMAIN_GATES = array`. Consumed AUTOMATICALLY by che-ship §0.9.5 DOMAIN GATES later.

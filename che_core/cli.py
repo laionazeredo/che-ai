@@ -5,8 +5,9 @@ import os
 import sys
 from pathlib import Path
 
+from che_core.brain import NOTE_KINDS
+from che_core.decisions import append_decision_jsonl
 from che_core.diagnostics import diagnosed, fail
-from che_core.memory_store import append_decision
 from che_core.output import emit_mapping
 from che_core.output import print_json as _print_json
 from che_core.paths import (
@@ -503,6 +504,52 @@ def build_parser():
 
     proj_subs.add_parser("trash-list", help="Contents of the .trash/ folder.")
 
+    pj_audit = proj_subs.add_parser("audit", help="Read-only diagnostic of the storage root (projects, sizes, waste).")
+    pj_audit.add_argument(
+        "--older-than",
+        dest="older_than",
+        type=float,
+        default=None,
+        metavar="DAYS",
+        help="Also flag session folders idle for >= DAYS as reclaimable.",
+    )
+
+    pj_prune = proj_subs.add_parser(
+        "prune", help="Move reclaimable cruft (empty dirs, orphaned fallbacks, tmp) to trash."
+    )
+    pj_prune.add_argument(
+        "--older-than",
+        dest="older_than",
+        type=float,
+        default=None,
+        metavar="DAYS",
+        help="Also move session folders idle for >= DAYS to trash.",
+    )
+    pj_prune.add_argument("--dry-run", action="store_true", default=True, help="Default: only show, DO NOT move.")
+    pj_prune.add_argument(
+        "--no-dry-run", dest="dry_run", action="store_false", help="Effectively move. Requires --confirm as well."
+    )
+    pj_prune.add_argument(
+        "--confirm", dest="confirmed", action="store_true", default=False, help="Mandatory safety gate."
+    )
+
+    pj_purge = proj_subs.add_parser("trash-purge", help="Permanently delete trash entries older than --older-than.")
+    pj_purge.add_argument(
+        "--older-than",
+        dest="older_than",
+        type=float,
+        required=True,
+        metavar="DAYS",
+        help="Delete trash entries idle for >= DAYS (mandatory; the only real deletion).",
+    )
+    pj_purge.add_argument("--dry-run", action="store_true", default=True, help="Default: only show, DO NOT delete.")
+    pj_purge.add_argument(
+        "--no-dry-run", dest="dry_run", action="store_false", help="Effectively delete. Requires --confirm as well."
+    )
+    pj_purge.add_argument(
+        "--confirm", dest="confirmed", action="store_true", default=False, help="Mandatory safety gate."
+    )
+
     # SKILL DISCOVERY =========================================================
     parser_skills = subparsers.add_parser(
         "skills",
@@ -709,40 +756,71 @@ def build_parser():
         "--confirm", dest="confirmed", action="store_true", default=False, help="Mandatory safety gate."
     )
 
-    # PROJECT KNOWLEDGE =======================================================
-    parser_know = subparsers.add_parser(
-        "knowledge",
-        help="Maintain the project's durable knowledge (glossary + per-domain conventions).",
+    # PROJECT BRAIN ===========================================================
+    parser_brain = subparsers.add_parser(
+        "brain",
+        help="Project brain: capture raw notes, distil them into glossary + per-domain conventions, search it.",
     )
-    know_subs = parser_know.add_subparsers(dest="knowledge_cmd", required=True)
+    brain_subs = parser_brain.add_subparsers(dest="brain_cmd", required=True)
 
-    know_scaffold = know_subs.add_parser(
+    brain_scaffold = brain_subs.add_parser(
         "scaffold",
         help="Create a domain's conventions.md from the canonical skeleton. Idempotent.",
     )
-    know_scaffold.add_argument("--project", required=True, help="Project slug.")
-    know_scaffold.add_argument("--domain", required=True, help="Domain slug (e.g. engineering).")
+    brain_scaffold.add_argument("--project", required=True, help="Project slug.")
+    brain_scaffold.add_argument("--domain", required=True, help="Domain slug (e.g. engineering).")
 
-    know_show = know_subs.add_parser(
+    brain_show = brain_subs.add_parser(
         "show",
-        help="Read the project's knowledge. Omit --domain for the per-domain inventory.",
+        help="Read the brain: the per-domain inventory, glossary, captured notes and open questions.",
     )
-    know_show.add_argument("--project", required=True, help="Project slug.")
-    know_show.add_argument("--domain", default=None, help="Optional domain slug.")
+    brain_show.add_argument("--project", required=True, help="Project slug.")
+    brain_show.add_argument("--domain", default=None, help="Optional domain slug.")
 
-    know_apply = know_subs.add_parser(
-        "apply",
-        help="Preview (dry-run) or apply a knowledge change set. Dry-run by default.",
+    brain_capture = brain_subs.add_parser(
+        "capture",
+        help="Drop raw material (meeting notes, pasted docs, open questions) into the project's notes/.",
     )
-    know_apply.add_argument("--project", required=True, help="Project slug.")
-    know_apply.add_argument("--ops", required=True, help="Change set JSON: inline, @file, or - for stdin.")
-    know_apply.add_argument("--dry-run", action="store_true", default=True, help="Default: only show, DO NOT write.")
-    know_apply.add_argument(
+    brain_capture.add_argument("--project", required=True, help="Project slug.")
+    brain_capture.add_argument("--text", default=None, help="Raw text. Omit to read --file or stdin (use -).")
+    brain_capture.add_argument("--file", default=None, help="Read the raw text from this file instead.")
+    brain_capture.add_argument("--title", default=None, help="Note title. Default: the note type.")
+    brain_capture.add_argument(
+        "--kind", default="note", choices=list(NOTE_KINDS), help="Note type (meeting|doc|question|note)."
+    )
+    brain_capture.add_argument("--source", default="", help="Provenance line (e.g. a meeting date or a URL).")
+
+    brain_distill = brain_subs.add_parser(
+        "distill",
+        help="Mark a captured note as distilled into the glossary/conventions (after `che brain apply`).",
+    )
+    brain_distill.add_argument("--project", required=True, help="Project slug.")
+    brain_distill.add_argument("--note", required=True, help="Note filename under notes/ (see `che brain show`).")
+
+    brain_apply = brain_subs.add_parser(
+        "apply",
+        help="Preview (dry-run) or apply a brain change set. Dry-run by default.",
+    )
+    brain_apply.add_argument("--project", required=True, help="Project slug.")
+    brain_apply.add_argument("--ops", required=True, help="Change set JSON: inline, @file, or - for stdin.")
+    brain_apply.add_argument(
+        "--note", default=None, help="Optional note filename to mark distilled once the apply succeeds."
+    )
+    brain_apply.add_argument("--dry-run", action="store_true", default=True, help="Default: only show, DO NOT write.")
+    brain_apply.add_argument(
         "--no-dry-run", dest="dry_run", action="store_false", help="Effectively write. Requires --confirm as well."
     )
-    know_apply.add_argument(
+    brain_apply.add_argument(
         "--confirm", dest="confirmed", action="store_true", default=False, help="Mandatory safety gate."
     )
+
+    brain_ask = brain_subs.add_parser(
+        "ask",
+        help="Search the whole brain (glossary, every convention, every note) for a query string.",
+    )
+    brain_ask.add_argument("--project", required=True, help="Project slug.")
+    brain_ask.add_argument("--query", required=True, help="The string to search for (case-insensitive).")
+    brain_ask.add_argument("--limit", type=int, default=20, help="Maximum hits to return (default 20).")
 
     # REVIEW RULE RESOLUTION ==================================================
     parser_review = subparsers.add_parser(
@@ -785,7 +863,7 @@ def build_parser():
     parser_update.add_argument(
         "--che-home",
         default=None,
-        help="Che checkout to update. Defaults to $CHE_HOME -> $HARNESS_HOME -> ~/.che-ai -> ~/.trae.",
+        help="Che checkout to update. Defaults to $CHE_HOME -> ~/.che-ai -> ~/.trae.",
     )
     parser_update.add_argument(
         "--remote",
@@ -1126,7 +1204,7 @@ def main(argv=None):
             from che_core.decisions import bind_report_reference
 
             payload = bind_report_reference(args.worktree_root, payload, args.report)
-        append_decision(
+        append_decision_jsonl(
             args.worktree_root,
             args.event_type,
             payload,
@@ -1291,7 +1369,16 @@ def main(argv=None):
         return
 
     if args.command == "project":
-        from che_core.workspaces import init_project, list_projects, list_trash, remove_project, restore_project
+        from che_core.workspaces import (
+            audit_storage,
+            init_project,
+            list_projects,
+            list_trash,
+            prune_storage,
+            purge_trash,
+            remove_project,
+            restore_project,
+        )
 
         if args.proj_cmd in ["create", "add", "init"]:
             res = init_project(
@@ -1308,6 +1395,12 @@ def main(argv=None):
             res = restore_project(args.trash_slug)
         elif args.proj_cmd == "trash-list":
             res = list_trash()
+        elif args.proj_cmd == "audit":
+            res = audit_storage(older_than_days=args.older_than)
+        elif args.proj_cmd == "prune":
+            res = prune_storage(dry_run=args.dry_run, confirmed=args.confirmed, older_than_days=args.older_than)
+        elif args.proj_cmd == "trash-purge":
+            res = purge_trash(args.older_than, dry_run=args.dry_run, confirmed=args.confirmed)
         else:
             parser.error(f"Unknown project subcommand: {args.proj_cmd}")
             return
@@ -1586,12 +1679,7 @@ def main(argv=None):
         from che_core.manual_plan import sync_plan, validate_plan
 
         if args.manual_plan_cmd == "sync":
-            session_id = (
-                args.session_id
-                or os.environ.get("CHE_SESSION_ID")
-                or os.environ.get("HARNESS_SESSION_ID")
-                or "manual-plan"
-            )
+            session_id = args.session_id or os.environ.get("CHE_SESSION_ID") or "manual-plan"
             res = sync_plan(
                 args.worktree_root,
                 session_id,
@@ -1710,7 +1798,7 @@ def main(argv=None):
             if res["status"] == "authorised":
                 # The manifest keeps the hashes; decisions.log keeps the event, so one query
                 # answers "what was weakened in this worktree, and on whose word".
-                append_decision(
+                append_decision_jsonl(
                     args.worktree_root,
                     "TEST_LOCK_AUTHORISED",
                     json.dumps(
@@ -1779,18 +1867,25 @@ def main(argv=None):
         _print_json(res)
         return
 
-    if args.command == "knowledge":
-        from che_core.knowledge import apply_ops, scaffold_conventions, show_knowledge
+    if args.command == "brain":
+        from che_core.brain import (
+            apply_ops,
+            ask_brain,
+            capture_note,
+            mark_note_distilled,
+            scaffold_conventions,
+            show_brain,
+        )
 
-        if args.knowledge_cmd == "scaffold":
+        if args.brain_cmd == "scaffold":
             res = scaffold_conventions(args.project, args.domain)
             if _wants_json(args):
                 _print_json(res)
             else:
                 state = "created" if res["created"] else "already present"
                 print(f"{res['path']} ({state}, {res['sections']} sections)")
-        elif args.knowledge_cmd == "show":
-            res = show_knowledge(args.project, args.domain)
+        elif args.brain_cmd == "show":
+            res = show_brain(args.project, args.domain)
             if _wants_json(args):
                 _print_json(res)
             elif args.domain is not None:
@@ -1800,7 +1895,36 @@ def main(argv=None):
                     print(f"{entry['domain']}: {entry['path']}")
                 for row in res["glossary"].values():
                     print(f"{row['Term']}: {row['Definition']}")
-        elif args.knowledge_cmd == "apply":
+                if res["notes"]:
+                    print("notes:")
+                    for note in res["notes"]:
+                        print(f"  [{note['type']}/{note['status']}] {note['name']} — {note['title']}")
+                for question in res["open_questions"]:
+                    print(f"open question ({question['where']}): {question['title']}")
+        elif args.brain_cmd == "capture":
+            raw = args.text
+            if raw is None and args.file is not None:
+                if args.file == "-":
+                    raw = sys.stdin.read()
+                else:
+                    try:
+                        raw = Path(args.file).read_text(encoding="utf-8")
+                    except OSError as exc:
+                        fail("BRAIN_INPUT_INVALID", detail=f"cannot read file {args.file!r}: {exc}")
+            if raw is None:
+                raw = sys.stdin.read() if not sys.stdin.isatty() else ""
+            res = capture_note(args.project, raw, title=args.title, kind=args.kind, source=args.source)
+            if _wants_json(args):
+                _print_json(res)
+            else:
+                print(f"captured {res['type']} note: {res['path']}")
+        elif args.brain_cmd == "distill":
+            res = mark_note_distilled(args.project, args.note)
+            if _wants_json(args):
+                _print_json(res)
+            else:
+                print(f"marked distilled: {res['path']}")
+        elif args.brain_cmd == "apply":
             raw = args.ops
             if raw == "-":
                 raw = sys.stdin.read()
@@ -1808,23 +1932,41 @@ def main(argv=None):
                 try:
                     raw = Path(raw[1:]).read_text(encoding="utf-8")
                 except OSError as exc:
-                    fail("KNOWLEDGE_INPUT_INVALID", detail=f"cannot read ops file {raw[1:]!r}: {exc}")
+                    fail("BRAIN_INPUT_INVALID", detail=f"cannot read ops file {raw[1:]!r}: {exc}")
             try:
                 ops = json.loads(raw)
             except json.JSONDecodeError as exc:
-                fail("KNOWLEDGE_INPUT_INVALID", detail=f"ops is not valid JSON: {exc}")
+                fail("BRAIN_INPUT_INVALID", detail=f"ops is not valid JSON: {exc}")
             if not args.dry_run and not args.confirmed:
                 fail("REFUSED_WITHOUT_CONFIRM")
             res = apply_ops(args.project, ops, dry_run=args.dry_run)
+            distilled = None
+            if not args.dry_run and args.note:
+                distilled = mark_note_distilled(args.project, args.note)["name"]
             if _wants_json(args):
+                if distilled:
+                    res["distilled_note"] = distilled
                 _print_json(res)
             else:
                 for change in res["changes"]:
                     print(change["diff"], end="")
                 verb = "applied" if res["applied"] else "dry-run"
                 print(f"{verb}: {len(res['changes'])} document(s)")
+                if distilled:
+                    print(f"note marked distilled: {distilled}")
+        elif args.brain_cmd == "ask":
+            res = ask_brain(args.project, args.query, limit=args.limit)
+            if _wants_json(args):
+                _print_json(res)
+            elif not res["hits"]:
+                print(f"no matches for {res['query']!r}")
+            else:
+                for hit in res["hits"]:
+                    suffix = f" — {hit['context']}" if hit["context"] else ""
+                    print(f"[{hit['where']}] {hit['match']}{suffix}")
+                print(f"{res['count']} match(es)")
         else:
-            parser.error(f"Unknown knowledge subcommand: {args.knowledge_cmd}")
+            parser.error(f"Unknown brain subcommand: {args.brain_cmd}")
         return
 
     if args.command == "review":

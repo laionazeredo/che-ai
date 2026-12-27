@@ -7,7 +7,7 @@ description: "Pre-planning readiness gate — the skeptical interrogator. Runs o
 
 > **SHARED REFERENCES (CANONICAL — do NOT duplicate the body here):**
 > - Simplicity Bias + ordered solution-selection: `engineering-contracts` §1
-> - Domain conventions + glossary: `che-knowledge` skill
+> - Domain conventions + glossary: `che-brain` skill
 > - Project context (product/architecture/roadmap): `che-onboarding` / `che-xray` artefacts
 > - Bounded-loop precedent (frozen lenses, stable ids, escalation menu): `che-pair` skill
 
@@ -45,7 +45,7 @@ first level that has an answer:
    Cite `path:line` or the symbol. Use `che-graph query` when an index exists, `Grep`/`Glob` otherwise.
 2. **Past decisions** — `decisions.log.jsonl` (`che decisions` / `che search --scope=decisions`) and
    `docs/decisions.md`. Cite the decision entry.
-3. **Established conventions** — `che knowledge show --project <slug>` (glossary + `<domain>/conventions.md`),
+3. **Established conventions** — `che brain show --project <slug>` (glossary + `<domain>/conventions.md`),
    `product_context.md`, `architecture.md`, and the dominant pattern visible in the repo.
 4. **Market best practice** — only when levels 1–3 are silent.
 
@@ -72,7 +72,7 @@ with its pointer attached.
 3. **Project reality** — already implemented (→ propose reuse, KISS), partially implemented, or
    conflicting with current contracts. Cite the evidence.
 4. **Past decisions** — contradicts a logged decision? Cite it.
-5. **Established conventions** — contradicts a knowledge-base term or a domain convention? Cite it.
+5. **Established conventions** — contradicts a brain term or a domain convention? Cite it.
 6. **Scope & non-goals** — is the request bounded? An unbounded request ("make it better", "all cases")
    cannot produce a SPEC → **BLOCKER**.
 7. **Verifiability** — is there a way to prove the outcome? Missing → **MAJOR**.

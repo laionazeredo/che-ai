@@ -220,7 +220,7 @@ Granularity:
 > **USER VERBATIM HARD RULE (contractual):** "never mix languages". Each axis below has EXACTLY 1 language configured per file/session/project. Translated UI strings = i18n artifact in separate JSON (not counted as LANG_CODE). **ALL implementation MUST maintain compatibility with Trae, Codex, Claude Code, and Cursor.**
 
 **Configuration Precedence (HIGH → LOW):**
-1. **Level 1 registry flags session override** (`che registry_append "$SESSION_ID" FLAGS "$WORKTREE_ROOT" '{"flags":{"LANG_DOCS":"pt-BR"}}'`, where `SESSION_ID="${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-$SESSION_ID}}"`) — temporary, this session only.
+1. **Level 1 registry flags session override** (`che registry_append "$SESSION_ID" FLAGS "$WORKTREE_ROOT" '{"flags":{"LANG_DOCS":"pt-BR"}}'`, where `SESSION_ID="${CHE_SESSION_ID:-$SESSION_ID}"`) — temporary, this session only.
 2. **Level 1.5 project registry** `.registry/projects/<slug>/product_context.md` frontmatter `lang_code:` + `lang_docs:` — durable per project, shared across worktrees × sessions.
 3. **Defaults BELOW** if neither of the above is defined.
 
@@ -797,7 +797,7 @@ Applies to: TASK ENVELOPE, MANUAL TEST PLAN, REVIEW REPORT, QA report, COMPLIANC
 1. **Expand every acronym at first use in the document** — `RLS (Row-Level Security — who can read which rows)`. Never assume the reader remembers last week's session.
 2. **Prefer the common word**: `remove` > `deprecate`, `login` > `authentication flow`, `slow` > `suboptimal latency`.
 3. **No internal codes in the narrative layer**: `F0..FN`, `V25`, `G-VS-1`, `B-3`, `T4` live in the contract layer only.
-4. **Glossary first**: if the project has `glossary.md` (che-knowledge), use its term and its one-line definition.
+4. **Glossary first**: if the project has `glossary.md` (che-brain), use its term and its one-line definition.
 5. **No synonym roulette**: one concept = one word for the whole document.
 
 #### 23.5 Visual before prose (escalation order)

@@ -25,7 +25,7 @@ We ONLY flag things that actually break production or waste $$$ or risk users.
 
 Run THIS BEFORE deciding mode or starting any review context gathering.
 
-1. **Read Level 1 Global Index FIRST:** Read `$CHE_REGISTRY_PATH`. Find LAST STATUS=BOUND entry using the effective session id from `${CHE_SESSION_ID:-${HARNESS_SESSION_ID:-$SESSION_ID}}`. Use its WORKTREE_ROOT for the session.
+1. **Read Level 1 Global Index FIRST:** Read `$CHE_REGISTRY_PATH`. Find LAST STATUS=BOUND entry using the effective session id from `${CHE_SESSION_ID:-$SESSION_ID}`. Use its WORKTREE_ROOT for the session.
 2. **Mode B mismatch check (CRITICAL):**
    - If user passed --worktree <path>: confirm Level 1 registry WORKTREE_ROOT EXISTS and is DIFFERENT than <path> → BLOCK.
    - Ask: "You asked review on worktree X but Level 1 GLOBAL session is BOUND to Y. Options: (A = X, override binding; B = Switch binding first (§19.3 re-bind chain); C = Cancel review). NEVER silent override. If no Level 1 entry → binding not made; proceed to decision flow to create binding (§19.2) only if user continues."
@@ -285,7 +285,7 @@ Precedence: observed convention contradicting a declared rule → the declared r
 | Situation | What you do |
 |---|---|
 | `kind: precedence` | Cite ONLY `winner_source`. Never cite `loser_source` as authority. |
-| `kind: precedence` + a `drift` entry | Same as above, and surface the drift ONCE in the report (`⚖️ Rule Resolution`) — not per finding. If the user asks, propose `che knowledge apply` to fix the stale memory. |
+| `kind: precedence` + a `drift` entry | Same as above, and surface the drift ONCE in the report (`⚖️ Rule Resolution`) — not per finding. If the user asks, propose `che brain apply` to fix the stale memory. |
 | `kind: unresolved` | Both rules stay in force for their own subjects. Any finding from that topic is capped at **MEDIUM**, never blocks, and cites BOTH sides. Ask the user ONLY if the cap changes the verdict (it would have been CRITICAL/HIGH). |
 | Rule needed but absent from `rules` | Say so explicitly ("no project rule returned for X; judged on Che defaults") instead of inventing authority. |
 | Project rule contradicts `hard_floor` | `hard_floor` wins. An override needs the user's verbatim justification logged via `che decision_append`, and is reported as an override — never silent. |
@@ -938,7 +938,7 @@ fi
       ├── 20260902-092400-che-code-review_full.md   (1st round)
       └── 20260902-093000-che-code-review_postfix.md (2nd round)
     ```
-  - **Safe fallback WITHOUT binding (rare):** `che output_path` automatically falls back to `$CHE_HOME/outputs/fallback-session/reviews/pr-<ID>/...`; NEVER worktree or `./reports/`.
+  - **Safe fallback WITHOUT binding (rare):** `che output_path` automatically falls back to `$CHE_STATE_DIR/fallback/session/reviews/pr-<ID>/...` (default `~/.che-workspaces/.state/fallback/...`); NEVER worktree or `./reports/`.
   - **NEVER use relative path `./reports/` or `$WORKTREE_ROOT/.trae/`. §20 MORATORIUM.**
 
 - **Ask the comment language (§O.1) BEFORE writing the matrix**, then deliver the matrix (§O.2) + per-finding post commands (§O.4).
