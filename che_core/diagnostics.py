@@ -629,6 +629,22 @@ ERROR_CATALOG: Dict[str, ErrorSpec] = dict(
             "Every mandatory criterion needs a method, an environment and the expected evidence. An "
             "increment that cannot be checked is refused before it runs; complete the proof and try again.",
         ),
+        _spec(
+            "INCREMENT_VERIFIED_WITHOUT_EVIDENCE",
+            "verdict",
+            EXIT_BOUNDARY,
+            "criterion {criterion} is verified without evidence.",
+            "A verified criterion is impossible without the proof it cites (A-1). Record the evidence "
+            "or leave the criterion pending; never report a green that carries nothing.",
+        ),
+        _spec(
+            "INCREMENT_RESULT_OTHER_PROJECT",
+            "verdict",
+            EXIT_BOUNDARY,
+            "result for {criterion} belongs to project {project}, not {expected}.",
+            "A project's verdict is projected only from its own results (A-2); a result tagged with "
+            "another project would cross tenant boundaries and is refused.",
+        ),
         # ------------------------------------------------------------------ last resort
         _spec(
             "UNEXPECTED",

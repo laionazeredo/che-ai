@@ -414,6 +414,12 @@ COMMAND_SEMANTICS: Dict[str, Dict[str, Any]] = {
         "requires_bound_worktree": False,
         "output": "json",
     },
+    "increment verdict": {
+        "summary": "Project verified, pending-observation or blocked per criterion, scoped to the project.",
+        "mutates": False,
+        "requires_bound_worktree": False,
+        "output": "json",
+    },
     # --- test freeze -------------------------------------------------------------
     "test-lock record": {
         "summary": "Lock the test files a slice shipped, refusing to move a lock that already exists.",

@@ -33,6 +33,12 @@ DENIED_STATUS = "denied"
 AUTHORITY_RANK = {"primary": 0, "secondary": 1}
 #: The evidence dimensions a prior control and the current one must share before a verdict is reused.
 EQUIVALENCE_FIELDS = ("criterion", "revision", "environment", "policy", "coverage")
+#: A result may only report these three verdicts; anything else is treated as blocked, never green.
+VERDICTS = ("verified", "pending_observation", "blocked")
+#: Result statuses that claim the criterion is met — a claim that must carry its evidence.
+VERIFIED_STATUSES = ("verified", "passed", "pass")
+#: Result statuses where the action happened but its effect is still to be observed.
+PENDING_STATUSES = ("pending", "pending_observation", "delivered", "observed_later")
 
 
 def _as_list(value: Any) -> List[str]:
@@ -229,6 +235,63 @@ def evaluate_equivalence(prior: Dict[str, Any], current: Dict[str, Any]) -> Dict
     after = _equivalence_context(current)
     changed = [field for field in EQUIVALENCE_FIELDS if before[field] != after[field]]
     return {"ok": True, "verdict": "escalate" if changed else "reuse", "changed": changed}
+
+
+# --- Verdict projection ------------------------------------------------------
+
+
+def _normalise_results(payload: Any) -> Dict[str, Any]:
+    """Accept results keyed by criterion id, or wrapped in ``{"results": {...}}``; else empty."""
+    raw = payload.get("results") if isinstance(payload, dict) and "results" in payload else payload
+    return raw if isinstance(raw, dict) else {}
+
+
+def _project_criterion(criterion: Dict[str, Any], raw: Any) -> Dict[str, Any]:
+    """Turn one recorded result into a verdict, refusing a green that carries no evidence (A-1)."""
+    criterion_id = criterion["id"]
+    if not isinstance(raw, dict):
+        return {"id": criterion_id, "verdict": "blocked", "reason": "no result recorded"}
+
+    status = str(raw.get("status") or "").strip().lower()
+    evidence = str(raw.get("evidence") or "").strip()
+    if status in VERIFIED_STATUSES:
+        if not evidence:
+            fail("INCREMENT_VERIFIED_WITHOUT_EVIDENCE", criterion=criterion_id)
+        return {"id": criterion_id, "verdict": "verified", "evidence": evidence}
+    if status in PENDING_STATUSES:
+        return {"id": criterion_id, "verdict": "pending_observation", "evidence": evidence}
+    return {
+        "id": criterion_id,
+        "verdict": "blocked",
+        "reason": str(raw.get("reason") or status or "no result recorded"),
+    }
+
+
+def project_verdict(increment_payload: Dict[str, Any], results_payload: Any) -> Dict[str, Any]:
+    """Project one verdict per criterion and keep the projection scoped to its project.
+
+    Delivery is not effect: a result may only be ``verified`` when it carries its evidence, may be
+    ``pending_observation`` while the effect is still to be seen, and is ``blocked`` otherwise. A
+    result tagged with another project is impossible inside a project's own projection (A-2) and a
+    verified criterion without evidence is impossible (A-1); both crash rather than mislead.
+
+    PRE: ``increment_payload`` is a verifiable intake; ``results_payload`` is the recorded results,
+    either keyed by criterion id or wrapped in ``{"results": {...}}``.
+    POST: returns ``{"ok", "project", "criteria": [{id, verdict, ...}], "summary": {verdict: n}}``.
+    """
+    increment = validate_increment(increment_payload)["increment"]
+    project = increment["project"]
+    results = _normalise_results(results_payload)
+
+    for criterion_id, raw in results.items():
+        if isinstance(raw, dict):
+            owner = str(raw.get("project") or "").strip()
+            if owner and owner != project:
+                fail("INCREMENT_RESULT_OTHER_PROJECT", criterion=str(criterion_id), project=owner, expected=project)
+
+    criteria = [_project_criterion(criterion, results.get(criterion["id"])) for criterion in increment["criteria"]]
+    summary = {verdict: sum(1 for item in criteria if item["verdict"] == verdict) for verdict in VERDICTS}
+    return {"ok": True, "project": project, "criteria": criteria, "summary": summary}
 
 
 def parse_intake(payload_s: str) -> Dict[str, Any]:
