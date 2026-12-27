@@ -911,6 +911,39 @@ decide when to call it.
 
 ---
 
+## 6.9 Verifiable Increment & Decisions
+
+An increment is a promise a manager authorises: a named outcome, for a named beneficiary, with the
+proof that will show it happened. The `increment` group keeps that promise checkable across its whole
+life — intake, inputs, proportionate re-check and final verdict — and the `decisions` group makes the
+decision behind it answerable later without the transcript.
+
+| Command | Question it answers | Exit |
+|---|---|---|
+| `che increment validate '<json>' [--json]` | Is this a verifiable increment, or is a mandatory criterion unprovable? | `0` · `2` (INCREMENT_UNVERIFIABLE / INCREMENT_INCOMPLETE) |
+| `che increment sources '<json>' [--json]` | What is the one acceptance contract over ticket + document inputs, and where do they conflict? | `0` · `2` (INCREMENT_NO_SOURCES) |
+| `che increment equivalence '<prior>' '<current>' [--json]` | May a prior control be reused, or did the evidence context change? | `0` (reuse / escalate) |
+| `che increment verdict '<increment>' '<results>' [--json]` | Per criterion: verified, pending observation or blocked? | `0` · `99` (A-1 / A-2) |
+| `che decisions filter <worktree_root> [--spec] [--event] [--after] [--before] [--grep] [--last] [--json]` | What was decided here, and which report revision did each decision cite? | `0` |
+
+```bash
+che increment validate '{"project":"acme","beneficiary":"the buyer","outcome":"…","risk":"low","limits":"…","criteria":[{"id":"C-1","statement":"…","mandatory":true,"method":"api","environment":"local","evidence":"api_response"}]}'
+che increment sources '{"sources":[{"provider":"linear","version":"ENG-42","authority":"primary","criteria":[…]} , {"provider":"brief.md","version":"v3","authority":"secondary","status":"denied","reason":"withdrawn"}]}'
+che increment equivalence '{"criterion":"C-1","revision":"9f2c1ab","environment":"preview","policy":"read-only","coverage":"refund path"}' '{"criterion":"C-1","revision":"0bead42","environment":"preview","policy":"read-only","coverage":"refund path"}'
+che increment verdict '{"project":"acme",…}' '{"C-1":{"status":"passed","evidence":"api_response#200"}}'
+che decision_append ~/code/acme DECISION '{"recommendation":"ship","alternatives":["hold"]}' --report "$CHE_WORKSPACE_SHARED/reports/acme/brief.md"
+che decisions filter ~/code/acme --event DECISION --last 5
+```
+
+**Boundaries it enforces.** `equivalence` returns `reuse` only while the criterion, revision,
+environment, policy and coverage all match, and names the changed fields otherwise — a changed policy
+always escalates. `verdict` refuses a criterion claiming `verified` without evidence (A-1) and a result
+tagged with another project (A-2). `decision_append --report` records the report as an immutable
+revision (`{path, sha256, bytes}`) and refuses a report outside the bound project's storage
+(`DECISION_REPORT_OTHER_PROJECT`).
+
+---
+
 ## 7. Portability: Export / Import
 
 Any project can be snapshotted into a self-contained `.tar.gz` and moved between machines. The exporter never copies
