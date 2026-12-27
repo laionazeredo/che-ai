@@ -102,8 +102,13 @@ def test_reuse_inventory_guards_its_write_paths() -> None:
     """Documentation regression; does not execute a design backend."""
     rules = _REUSE_INVENTORY.read_text(encoding="utf-8")
     for needle in (
-        "read-only", "code-only", "baseline", "its own non-empty",
-        "stable ID", "reapprove", "`component` + `new`",
+        "read-only",
+        "code-only",
+        "baseline",
+        "its own non-empty",
+        "stable ID",
+        "reapprove",
+        "`component` + `new`",
     ):
         assert needle in rules
     rows = _mode_b_rows()

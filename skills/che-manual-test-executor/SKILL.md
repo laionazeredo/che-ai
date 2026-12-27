@@ -135,6 +135,8 @@ moment of the assertion, not at the end of the AC.
 | ❌ `FAIL` | A step errored, a locator was not found, or an assertion did not match after the retry |
 | ⏭️ `BLOCKED` | The lane could not be reached (no browser, no terminal, app down) — never reported as PASS |
 
+Project the per-criterion outcome mechanically with `che increment verdict '<increment>' '<results>'`: it returns `verified` (only with its evidence), `pending_observation` (the action ran but its effect is still to be seen) or `blocked` per criterion, refuses a verified criterion without evidence (A-1) and a result tagged with another project (A-2).
+
 ## 5. Smoke checks (§2 of the plan)
 
 | ID | How |

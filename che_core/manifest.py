@@ -167,6 +167,12 @@ COMMAND_SEMANTICS: Dict[str, Dict[str, Any]] = {
         "requires_bound_worktree": True,
         "output": "none",
     },
+    "decisions filter": {
+        "summary": "Read a worktree's decision history, narrowed by spec, event, date or keyword.",
+        "mutates": False,
+        "requires_bound_worktree": True,
+        "output": "json",
+    },
     "config": {
         "summary": "Set the session flags (languages, PT check) that skills read before writing.",
         "mutates": True,
@@ -385,6 +391,31 @@ COMMAND_SEMANTICS: Dict[str, Dict[str, Any]] = {
     },
     "manual-plan validate": {
         "summary": "Validate every acceptance criterion's executable contract. Exit 1 when one is not runnable.",
+        "mutates": False,
+        "requires_bound_worktree": False,
+        "output": "json",
+    },
+    # --- verifiable increment ----------------------------------------------------
+    "increment validate": {
+        "summary": "Refuse an increment whose mandatory criterion has no method, environment or evidence.",
+        "mutates": False,
+        "requires_bound_worktree": False,
+        "output": "json",
+    },
+    "increment sources": {
+        "summary": "Fold several inputs into one acceptance contract, keeping provenance and conflicts.",
+        "mutates": False,
+        "requires_bound_worktree": False,
+        "output": "json",
+    },
+    "increment equivalence": {
+        "summary": "Reuse a prior control only when its evidence context is unchanged, else escalate.",
+        "mutates": False,
+        "requires_bound_worktree": False,
+        "output": "json",
+    },
+    "increment verdict": {
+        "summary": "Project verified, pending-observation or blocked per criterion, scoped to the project.",
         "mutates": False,
         "requires_bound_worktree": False,
         "output": "json",

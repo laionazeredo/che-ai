@@ -294,6 +294,24 @@ def build_parser():
     parser_dec_app.add_argument("payload", nargs="?", default="{}")
     parser_dec_app.add_argument("--session-id", default=None)
     parser_dec_app.add_argument("--spec-id", default=None)
+    parser_dec_app.add_argument(
+        "--report",
+        default=None,
+        help="Path to the operational report this decision cites; its sha256 is recorded.",
+    )
+
+    # decisions (query)
+    parser_decisions = subparsers.add_parser("decisions", help="Read a worktree's decision history.")
+    decisions_subs = parser_decisions.add_subparsers(dest="decisions_cmd", required=True)
+    dec_filter = decisions_subs.add_parser("filter", help="Return decisions matching the given filters.")
+    dec_filter.add_argument("worktree_root")
+    dec_filter.add_argument("--spec", default=None)
+    dec_filter.add_argument("--event", default=None)
+    dec_filter.add_argument("--after", default=None)
+    dec_filter.add_argument("--before", default=None)
+    dec_filter.add_argument("--grep", default=None)
+    dec_filter.add_argument("--last", type=int, default=None)
+    dec_filter.add_argument("--json", dest="json_out", action="store_true", default=False, help="Machine output.")
 
     # config
     parser_config = subparsers.add_parser("config", help="Set session configuration flags.")
@@ -623,6 +641,45 @@ def build_parser():
     tl_authorize.add_argument("--file", required=True, help="Locked test file, relative to the worktree.")
     tl_authorize.add_argument("--reason", required=True, help="The user's own words for allowing the change.")
     tl_authorize.add_argument("--json", dest="json_out", action="store_true", default=False, help="Machine output.")
+
+    # VERIFIABLE INCREMENT CONTRACT =============================================
+    parser_inc = subparsers.add_parser(
+        "increment",
+        help="Validate and project a verifiable increment before it is executed.",
+    )
+    inc_subs = parser_inc.add_subparsers(dest="increment_cmd", required=True)
+
+    inc_validate = inc_subs.add_parser(
+        "validate",
+        help="Refuse an increment whose mandatory criterion has no method, environment or evidence.",
+    )
+    inc_validate.add_argument("payload", nargs="?", default="{}", help="The intake as a JSON object.")
+    inc_validate.add_argument("--json", dest="json_out", action="store_true", default=False, help="Machine output.")
+
+    inc_sources = inc_subs.add_parser(
+        "sources",
+        help="Fold several inputs into one acceptance contract, keeping provenance and conflicts.",
+    )
+    inc_sources.add_argument(
+        "payload", nargs="?", default="{}", help='The sources as a JSON object: {"sources": [...]}.'
+    )
+    inc_sources.add_argument("--json", dest="json_out", action="store_true", default=False, help="Machine output.")
+
+    inc_equiv = inc_subs.add_parser(
+        "equivalence",
+        help="Reuse a prior control only when its evidence context is unchanged, else escalate.",
+    )
+    inc_equiv.add_argument("prior", help="The earlier evidence context as a JSON object.")
+    inc_equiv.add_argument("current", help="The current evidence context as a JSON object.")
+    inc_equiv.add_argument("--json", dest="json_out", action="store_true", default=False, help="Machine output.")
+
+    inc_verdict = inc_subs.add_parser(
+        "verdict",
+        help="Project verified, pending-observation or blocked per criterion, scoped to the project.",
+    )
+    inc_verdict.add_argument("increment", help="The authorised increment as a JSON object.")
+    inc_verdict.add_argument("results", help="The recorded results as a JSON object keyed by criterion id.")
+    inc_verdict.add_argument("--json", dest="json_out", action="store_true", default=False, help="Machine output.")
 
     # WORKTREE MGMT SUBCOMMANDS (the only thing that binds a filesystem path) ====
     parser_wt = subparsers.add_parser("worktree", help="Bind a checkout to a project (~/<project>/worktrees/<name>/).")
@@ -1064,14 +1121,44 @@ def main(argv=None):
         return
 
     if args.command == "decision_append":
+        payload = args.payload
+        if args.report:
+            from che_core.decisions import bind_report_reference
+
+            payload = bind_report_reference(args.worktree_root, payload, args.report)
         append_decision(
             args.worktree_root,
             args.event_type,
-            args.payload,
+            payload,
             session_id=args.session_id,
             spec_id=args.spec_id,
         )
         return
+
+    if args.command == "decisions":
+        from che_core.decisions import filter_decisions
+
+        if args.decisions_cmd == "filter":
+            matched = filter_decisions(
+                args.worktree_root,
+                spec=args.spec,
+                event=args.event,
+                after=args.after,
+                before=args.before,
+                grep=args.grep,
+                last=args.last,
+            )
+            if _wants_json(args):
+                _print_json({"ok": True, "count": len(matched), "decisions": matched})
+            else:
+                print(f"Match: {len(matched)} entries")
+                for entry in matched:
+                    report = (entry.get("data") or {}).get("report") or {}
+                    revision = f" · report {report.get('sha256', '')[:8]}" if report else ""
+                    print(f"* [{entry.get('ts', '')}] {entry.get('event', '')}{revision}")
+            return
+
+        parser.error(f"Unknown decisions subcommand: {args.decisions_cmd}")
 
     if args.command == "config":
         payload = {"flags": {}}
@@ -1543,6 +1630,74 @@ def main(argv=None):
             return
 
         parser.error(f"Unknown manual-plan subcommand: {args.manual_plan_cmd}")
+    if args.command == "increment":
+        from che_core.increment import (
+            collect_sources,
+            evaluate_equivalence,
+            parse_intake,
+            project_verdict,
+            validate_increment,
+        )
+
+        if args.increment_cmd == "validate":
+            res = validate_increment(parse_intake(args.payload))
+            increment = res["increment"]
+            if _wants_json(args):
+                _print_json(res)
+            else:
+                mandatory = sum(1 for criterion in increment["criteria"] if criterion["mandatory"])
+                print(f"PASS · {increment['project']} · {len(increment['criteria'])} criteria ({mandatory} mandatory)")
+                print(f"  beneficiary: {increment['beneficiary']}")
+                print(f"  outcome: {increment['outcome']}")
+                print(f"  risk: {increment['risk']} · limits: {increment['limits']}")
+                if increment["exclusions"]:
+                    print(f"  exclusions: {', '.join(increment['exclusions'])}")
+                for criterion in increment["criteria"]:
+                    flag = "mandatory" if criterion["mandatory"] else "optional"
+                    print(f"  - [{flag}] {criterion['id']}: {criterion['statement']}")
+            return
+
+        if args.increment_cmd == "sources":
+            res = collect_sources(parse_intake(args.payload))
+            if _wants_json(args):
+                _print_json(res)
+            else:
+                print(f"PASS · {len(res['contract'])} criteria · {len(res['conflicts'])} conflicts")
+                for criterion in res["contract"]:
+                    print(f"  - {criterion['id']}: {criterion['statement']} [{criterion['provider']}]")
+                for conflict in res["conflicts"]:
+                    providers = ", ".join(source["provider"] for source in conflict["sources"])
+                    print(f"  ! {conflict['id']}: conflicting statements from {providers}")
+                for excluded in res["excluded"]:
+                    print(f"  x {excluded['provider']}: {excluded['reason']}")
+            return
+
+        if args.increment_cmd == "equivalence":
+            res = evaluate_equivalence(parse_intake(args.prior), parse_intake(args.current))
+            if _wants_json(args):
+                _print_json(res)
+            elif res["verdict"] == "reuse":
+                print("REUSE · the evidence context is unchanged")
+            else:
+                print(f"ESCALATE · changed: {', '.join(res['changed'])}")
+            return
+
+        if args.increment_cmd == "verdict":
+            res = project_verdict(parse_intake(args.increment), parse_intake(args.results))
+            if _wants_json(args):
+                _print_json(res)
+            else:
+                summary = res["summary"]
+                print(
+                    f"VERDICT · {res['project']} · verified {summary['verified']} · "
+                    f"pending {summary['pending_observation']} · blocked {summary['blocked']}"
+                )
+                for criterion in res["criteria"]:
+                    detail = criterion.get("evidence") or criterion.get("reason") or ""
+                    print(f"  - [{criterion['verdict']}] {criterion['id']}: {detail}")
+            return
+
+        parser.error(f"Unknown increment subcommand: {args.increment_cmd}")
     if args.command == "test-lock":
         from che_core.test_lock import authorize, record, verify
 

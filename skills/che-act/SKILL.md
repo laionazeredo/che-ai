@@ -322,6 +322,8 @@ Check if user provided:
 - [ ] Goals / problem statement
 - [ ] Constraints (tech, time, architectural, business)
 - [ ] Acceptance Criteria (ACs) — prefer Given/When/Then format (auto-populate from SPEC §4 if available)
+- [ ] Verifiable increment intake — the project, beneficiary, outcome and, per mandatory criterion, its method, environment and expected evidence. Gate it with `che increment validate '<json>'`: an increment that cannot be checked is refused (`INCREMENT_UNVERIFIABLE`) before it runs.
+- [ ] Evidence behind a material decision — when a decision comes from a meeting, thread or report, bind its durable revision with `che decision_append "$WORKTREE_ROOT" DECISION '<json>' --report <file>` so a later session reads recommendation, alternatives and the cited `data.report.sha256` back with `che decisions filter`, without the transcript.
 - [ ] Existing task list OR expects generation
 
 If **any** missing → **ASK user** with specific questions before proceeding.

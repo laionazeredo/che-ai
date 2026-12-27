@@ -44,6 +44,11 @@ A dossier without a repository is fiction: if no worktree is bound for this sess
 | Path to a PRD / design doc / RFC | **C** | Read it, then run §3 |
 | **Several tickets together** | **D** | Retrieve all of them; treat cross-ticket contradictions as one finding (§4.7) |
 
+Normalise several sources into one acceptance contract before judging coherence — run
+`che increment sources '<json>'`: it folds provider inputs (ticket + Markdown) into one contract, keeps
+`provider`/`version`/`authority` on every criterion, lists the conflicts, and leaves a denied source
+`excluded` rather than substituted.
+
 `--deep` is a rendering flag, never a separate flow.
 
 ## §3 Investigation pipeline (fixed order — stop when the section is answered)

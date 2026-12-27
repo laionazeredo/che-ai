@@ -74,12 +74,15 @@ Common event types:
 - `QA_PASS`, `COMPLIANCE_PASS_LIGHT`, `COMPLIANCE_FAIL_HEAVY`
 - Legacy migrated entries: `event = <UPPERCASED BRACKET TEXT>` with `data.legacy_text`
 
+When a decision stems from a report (a meeting brief, an operational report), `data.report` carries the immutable revision it cites — `{path, sha256, bytes}` — so the row still resolves after the report is updated.
+
 ---
 
 ## 2. Query modes (use smallest scope needed)
 
-Run queries via Python CLI runner:
-`python3 -m che_core.decisions_query <path> <mode> [args]`.
+Run queries via the first-class CLI:
+`che decisions filter <worktree_root> [--spec ...] [--event ...] [--after ...] [--before ...] [--grep ...] [--last N] [--json]`.
+The lower-level runner `python3 -m che_core.decisions_query <path> <mode> [args]` remains for the other modes below.
 
 ### MODE: `summary` (DEFAULT when user says "show decisions")
 
