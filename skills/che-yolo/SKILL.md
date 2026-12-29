@@ -49,6 +49,13 @@ Record the contract once, before the first write:
 che decision_append "$WORKTREE_ROOT" "YOLO_START" "entry=${ENTRY_MODE} spec=${SPEC_PATH} review_mode=FINAL qa=${QA_PROFILE} max_slices=${MAX_SLICES} max_review_iters=5 user_optin=explicit"
 ```
 
+**Phase-boundary digest (mandatory).** On entering each phase and again when it closes, emit the
+**Digest** — the six-field shape defined in the root `AGENTS.md` ("Agent Output Contract"): status ·
+needs-you · ≤3 key changes · shape (table/Mermaid once ≥3 things are compared) · confidence · next.
+It is the managerial read-out the human keeps up with between phases; operator detail belongs under it,
+never instead of it. The digest carries **at most one decision**; if a phase needs none, `Needs you`
+reads `none`. Each phase below states the single thing its digest must settle.
+
 ## 0.1 Preconditions (fail fast — never guess)
 
 1. Resolve the **entry mode** first — it decides everything below:
@@ -107,6 +114,9 @@ che decision_append "$WORKTREE_ROOT" "YOLO_SPEC_AUTOGEN" "spec=${SPEC_PATH} sour
 
 ## 0.2 Phase A — Implement (`che-act`, REVIEW_MODE=FINAL)
 
+> **Digest.** Entry: what this phase builds and how many slices it plans. Close: slices done · commits ·
+> tests green — or the stop reason. Needs you: `none` unless a slice or `che-pair` stopped the run.
+
 Invoke `che-act` with `SPEC_PATH`, `WORKTREE_ROOT`, `PROJECT_SLUG`, `SLUG`, and
 `REVIEW_MODE=FINAL` (persisted in `task_graph.md` and via `REVIEW_MODE_SET`).
 
@@ -128,6 +138,9 @@ Log and hand back — do not "push through" a red slice.
 
 ## 0.3 Phase B — Manual test plan gate
 
+> **Digest.** Whether the plan validates (exit code), and if not, which `MP-` failures forced the single
+> repair. Needs you: `none`, or `the plan cannot be executed` when the second validation fails.
+
 The plan is a contract, not prose. It must exist and validate **before** ship, because the PR body
 quotes it.
 
@@ -142,6 +155,9 @@ che manual-plan validate "$PLAN_PATH"
   improvise the test run.
 
 ## 0.4 Phase C — Ship (`che-ship`)
+
+> **Digest.** The five gate verdicts as a table (scope · review · compliance · qa · domain) plus the PR
+> URL. Needs you: `none` unless a gate returned 🔴 — then the gate id and its report path.
 
 Invoke `che-ship` with `WORKTREE_ROOT`, `PROJECT_SLUG`, `SLUG` and the QA profile.
 
@@ -164,6 +180,9 @@ che decision_append "$WORKTREE_ROOT" "YOLO_PHASE_DONE" "phase=ship pr=${PR_URL} 
 
 ## 0.5 Phase D — Execute the plan (`che-manual-test-executor`)
 
+> **Digest.** The AC verdict counts as a table (pass · partial · fail · blocked) and which ACs blocked.
+> Needs you: `none` unless an AC is `FAIL` or `BLOCKED`.
+
 Invoke the executor with `WORKTREE_ROOT` and `PLAN_PATH`.
 
 - Auto-approve the setup gate (option A). Setup failure → **STOP** and report the command plus the
@@ -173,6 +192,9 @@ Invoke the executor with `WORKTREE_ROOT` and `PLAN_PATH`.
   worktree, never committed.
 
 ## 0.6 Phase E — Publish the manual-test execution comment
+
+> **Digest.** Whether the evidence comment was posted, with how many attached media and inline text
+> blocks — or why the phase was skipped. Needs you: `none`.
 
 **Eligibility (all must hold):** every AC is `PASS`, or `PARTIAL` whose only gap is a `manual` step
 reported as `HUMAN_REQUIRED`. Any `FAIL` or `BLOCKED` → skip this phase and go to §0.9 with the
@@ -234,6 +256,9 @@ che decision_append "$WORKTREE_ROOT" "YOLO_EVIDENCE" "pr=${PR_URL} acs_total=${N
 
 ## 0.7 Phase F — Post-PR code-review fix loop (bounded)
 
+> **Digest.** Iteration count and the residual CRITICAL/HIGH findings. Needs you: `none` when the loop
+> ends clean; the residual findings to triage when the iteration budget is exhausted.
+
 The PR exists as a DRAFT. Review it the way a reviewer would and drive it to a clean state **before**
 any human is asked to look. Invoke the `che-code-review` skill in **Mode A (PR URL)**.
 
@@ -253,6 +278,9 @@ call the user with the residual findings and the report path. Never push a 6th i
 the threshold, never dismiss a finding to escape the loop.
 
 ## 0.8 Phase G — Green-CI gate and mark the PR ready
+
+> **Digest.** CI state (green · pending · failing) and PR state (DRAFT · ready). Needs you: `none`, or
+> the failing check plus its run URL when CI is red.
 
 **Eligibility (all must hold):** the §0.7 loop ended clean; every AC is `PASS`, or `PARTIAL` whose only
 gap is a `manual` step reported as `HUMAN_REQUIRED`; and CI is green.
@@ -277,6 +305,9 @@ che decision_append "$WORKTREE_ROOT" "YOLO_READY" "pr=${PR_URL} ci=green review_
 ```
 
 ## 0.9 Phase H — Report and hand back
+
+> **Digest.** The report block below *is* the final digest — emit it once; do not add a second summary.
+> Needs you: already the `Your turn` row.
 
 Always the last step, whether the run completed or stopped. One block, no diff dump:
 

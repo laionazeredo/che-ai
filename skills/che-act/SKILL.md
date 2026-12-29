@@ -706,6 +706,11 @@ The Developer implements the task **slice by slice** (SPEC §4.5 `F0..FN`). For 
    (§2.2.1). Then advance to the next slice.
 6. After the LAST slice → proceed to §2.3.
 
+> **Digest (task close, mandatory).** Emit once when the task's last slice lands, before §2.3:
+> status (task done · n slices · n commits · tests green) · needs-you `none` · ≤3 key changes · the
+> slice/AC shape table once ≥3 slices exist · confidence · next. It is the managerial read-out — the
+> slice detail stays in the diffs and the report artifacts.
+
 > Pair contract, loop bounds and escalation live in the `che-pair` skill (single source of truth) — do
 > NOT restate them here.
 
@@ -849,21 +854,24 @@ Path = `$CHE_SESSION_DIR/summary/<slug>/YYYYMMDD-HHMMSS-session-final.md`. NEVER
 - Assign reviewers
 ```
 
-### 3.4 Report to user
+### 3.4 Report to user — the Digest (managerial, mandatory)
 
-Print concise English summary:
-- Delivered tasks
-- Main stats
-- Artifact locations (all OUTSIDE worktree via canonical helper):
-  - Task envelopes
-  - Dispatcher config
-  - Manual test plan
-  - Test spec smoke
-  - Decisions log
-  - Final summary
-  - Parallel dispatcher reports
-  - Task graph + gh-stack plan
-- Ready for `/che-ship` or manual validation.
+Emit the **Digest** (root `AGENTS.md` → "Agent Output Contract"): the six fields below. This is the
+task's closing read-out, not an artifact dump.
+
+| Field | Content |
+| --- | --- |
+| ✅ Status | tasks delivered · slices · commits · tests green |
+| ❓ Needs you | `none` (ready to ship) — or the one decision blocking ship |
+| 🧩 Key changes | ≤3 bullets, one thought each |
+| 📊 Shape | a table or Mermaid once ≥3 tasks, slices or ACs are compared |
+| Confidence | `high` · `medium` · `low` + one clause |
+| ▶ Next | `/che-ship`, or the single next action |
+
+Artifact paths stay available but go **under** the digest as a short "References" line — never a wall
+of paths. All paths are OUTSIDE the worktree (canonical helper): task envelopes · dispatcher config ·
+manual test plan · test spec smoke · decisions log · final summary · dispatcher reports · task graph +
+gh-stack plan.
 
 ---
 

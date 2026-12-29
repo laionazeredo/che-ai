@@ -100,6 +100,10 @@ If the script reports tracked files (exit code 2), present options (A or B) to t
 > 4. **§0.9.4 QA — DEFAULT ON, 3 profiles: minimal / normal / full** (no flag = `minimal` profile; `--qa=<profile>` flag selects; unique bypass = user EXPLICIT_OVERRIDE logged in decision.log)
 >
 > Any GATE with 🔴 status BLOCKS the ship. Gates 0.9.1 and 0.9.3 NEVER have auto-fix. Only Gate 0.9.2 has an auto-fix branch when threshold ≤ 2 HIGH findings. Gate 0.9.4 DOES NOT have a `--no-run-qa` flag. The only way to bypass is user EXPLICIT_OVERRIDE.
+>
+> **Digest per gate (mandatory).** Each gate §0.9.1→§0.9.5 closes with one **Digest** line — gate id ·
+> verdict · top finding — and §0.9.6 emits the consolidated gate table, which §5 carries into the final
+> report. Shape: status · needs-you (`none` unless a gate is 🔴) · confidence · next. See root `AGENTS.md`.
 
 ### 0.9.1 GATE 1 — che-scope-checker 6-checks (Mode B: Local Worktree)
 
@@ -730,39 +734,36 @@ lands. Capture `<SPEC_COMMENT_URL>` for the §5 report.
 
 ## 5. STEP 5 — Report to user (in English)
 
+> **Digest first (mandatory).** STEP 5 is the ship's managerial read-out: lead with the **Digest**
+> (root `AGENTS.md` → "Agent Output Contract"), then list artifact paths as its *References* appendix.
+> Never open with the path dump. Needs you: `none` — the PR is DRAFT and awaiting your review — or the
+> gates that blocked the ship. The gates carried a per-gate digest line (§0.9); STEP 5 consolidates them.
+
 ### Path A: GH_STACK_MODE=false (single PR report)
 
 Final output to user chat in English:
 
 ```
-✅ /che-ship successfully completed.
+📊 /che-ship complete — DRAFT PR open (single PR)
 
-Summary:
-  • Worktree: <worktree path>
-  • Remote branch: <branch> (created if missing)
-  • Applied commits: N (summary list)
-    - <short sha1> type(scope): message
-    - ...
-  • Created PR (DRAFT): <PR_URL>  [assigned to you]
-  • Publishable SPEC comment: <SPEC_COMMENT_URL>
-  • Assumptions, review points, breaking changes: see PR body
+| Field | Content |
+| --- | --- |
+| ✅ Status | N commits applied · branch <branch> pushed · DRAFT PR <PR_URL> [assigned to you] |
+| ❓ Needs you | review the PR; mark "Ready for review" when satisfied |
+| 🧩 Key changes | ≤3 bullets, one per commit group |
+| 📊 Shape | gate table: scope <score> · review <0C/xH> · compliance <0C/0H> · qa <profile/status> |
+| Confidence | high — all gates passed unless noted above |
+| ▶ Next | run the manual smoke test, then "Ready for review" |
 
-Ship gates reports (all in che-sessions, sorted by UTC timestamp):
+SPEC comment: <SPEC_COMMENT_URL>
+
+References (paths only — all in che-sessions unless noted):
   • Scope check (§0.9.1): $SHIP_SCOPE_CHECK_REPORT
   • Code review (§0.9.2): $SHIP_CODE_REVIEW_REPORT
   • Compliance heavy (§0.9.3): $SHIP_COMPLIANCE_HEAVY_REPORT
   • QA gate log (§0.9.4): $SHIP_QA_GATE_LOG
-
-Related artifacts (same workspace):
-  • Manual test plan: referenced in body and available at:
-    $MANUAL_TEST_PLAN_PATH
-  • Decision log (all decisions append-safe JSONL, via che decision_append):
-    $CHE_DECISIONS_PATH
-
-Next steps:
-  1. Run a manual smoke test using the plan above.
-  2. Review the PR diff to ensure no unintended files entered.
-  3. When all ok: open PR <PR_URL>, click "Ready for review" and assign reviewers.
+  • Manual test plan: $MANUAL_TEST_PLAN_PATH
+  • Decision log: $CHE_DECISIONS_PATH
 ```
 
 ### Path B: GH_STACK_MODE=true (hierarchical PR stack report)
@@ -770,25 +771,27 @@ Next steps:
 Final output to user chat:
 
 ```
-✅ /che-ship successfully completed — HIERARCHICAL gh-stack MODE.
+📊 /che-ship complete — DRAFT PR stack open (gh-stack, <N> layers)
 
-General Summary:
-  • Worktree: <worktree path>
-  • Number of PRs in stack (bottom-up): <N layers>
-  • gh-stack chain created. All PRs DRAFT + assigned to you.
-  • Publishable SPEC comment (on top layer): <SPEC_COMMENT_URL>
+| Field | Content |
+| --- | --- |
+| ✅ Status | <N> layer PRs pushed bottom-up, all DRAFT, assigned to you · SPEC comment on the top layer |
+| ❓ Needs you | review bottom-up (L1 first); merge L[i] before reviewing L[i+1] |
+| 🧩 Key changes | ≤3 bullets, one per layer |
+| 📊 Shape | layer table below (the stack layout) |
+| Confidence | high — all gates passed unless noted |
+| ▶ Next | smoke-test L1, then "Ready for review" per layer |
 
-Ship gates reports (all in che-sessions, sorted by UTC timestamp):
+SPEC comment (top layer): <SPEC_COMMENT_URL>
+
+References (paths only — all in che-sessions unless noted):
+  • Original gh-stack plan: $GH_STACK_PLAN_PATH
+  • Global manual test plan: $MANUAL_TEST_PLAN_PATH
+  • Decision log: $CHE_DECISIONS_PATH
   • Scope check (§0.9.1): $SHIP_SCOPE_CHECK_REPORT
   • Code review (§0.9.2): $SHIP_CODE_REVIEW_REPORT
   • Compliance heavy (§0.9.3): $SHIP_COMPLIANCE_HEAVY_REPORT
   • QA gate log (§0.9.4): $SHIP_QA_GATE_LOG
-
-Related artifacts (same workspace):
-  • Original gh-stack plan: $GH_STACK_PLAN_PATH
-  • Global manual test plan: $MANUAL_TEST_PLAN_PATH
-  • Decision log (all decisions append-safe JSONL, via che decision_append):
-    $CHE_DECISIONS_PATH
 
 PR Stack (merge order = base first to top):
 ───────────────────────────────────────────────
