@@ -150,6 +150,13 @@ If the script reports tracked files (exit code 2), present options (A or B) to t
 
 **Purpose:** Run `che-code-review` skill in **Mode B — Local Worktree** (diff of current worktree against `<DEFAULT_BRANCH>` already determined in preamble). Post-processing of the result with the ≤ 2 HIGH threshold rule.
 
+**YOLO delegation (velocity — one review pass, not two).** When this ship runs inside a `che-yolo` run
+(env `CHE_YOLO=1`, or a `YOLO_START` entry present for this worktree in `$CHE_DECISIONS_PATH`), GATE 2 is
+**delegated to `che-yolo` §0.7 Phase F**, which reviews the created PR with the same `che-code-review`
+skill and the same category catalogue moments later. In that case: log
+`SHIP_GATE_0_9_2_DELEGATED_TO_YOLO`, skip steps 2.0–2.2 here, and proceed to §0.9.3. A standalone
+`/che-ship` (no YOLO marker) runs GATE 2 unchanged — the gate is never dropped, only run once.
+
 **Step-by-Step Execution:**
 
 **Step 2.0 — Base diff preparation:**

@@ -39,14 +39,14 @@ YOLO never lowers a quality bar. It only removes pauses. The table is the whole 
 | Commit plan | human | auto-approved after the blacklist + secret scan |
 | Manual test setup | human | auto-run; failure stops the run |
 | Ship gates 0.9.1→0.9.5 | enforced | **enforced, never bypassed** |
-| Post-PR code review | human | auto-run, fixes findings, bounded to 5 iterations |
+| Post-PR code review | human | auto-run, fixes findings, bounded to 2 iterations |
 | Mark PR ready for review | human | automatic, and only when the review loop is clean, CI is green and every AC is PASS or HUMAN_REQUIRED |
 | Merge | never | **never** |
 
 Record the contract once, before the first write:
 
 ```bash
-che decision_append "$WORKTREE_ROOT" "YOLO_START" "entry=${ENTRY_MODE} spec=${SPEC_PATH} review_mode=FINAL qa=${QA_PROFILE} max_slices=${MAX_SLICES} max_review_iters=5 user_optin=explicit"
+che decision_append "$WORKTREE_ROOT" "YOLO_START" "entry=${ENTRY_MODE} spec=${SPEC_PATH} review_mode=FINAL qa=${QA_PROFILE} max_slices=${MAX_SLICES} max_review_iters=2 user_optin=explicit"
 ```
 
 **Phase-boundary digest (mandatory).** On entering each phase and again when it closes, emit the
@@ -127,7 +127,7 @@ Auto-answer the interactive gates **only** when the structural checks pass:
 | Task graph approval (§1.2) | `A` | F0 is row T1, every task touches ≥2 layers or has `-H-OVERRIDE-`, no horizontal stack |
 | Test spec smoke (§1.5) | `A` | 5 mandatory bullets present |
 | Slice review (§2.2.2) | skip | `REVIEW_MODE=FINAL` — the gate does not fire |
-| `che-pair` per slice | still runs | a FAIL blocks that slice; never auto-waived |
+| `che-pair` per slice | opt-in — default **OFF** | runs only when `PAIR_REVIEW=ON` or the slice is high-risk (security/PII/RLS/migration, or ≥10 files); when it runs, only CRITICAL/HIGH with a citation block. See che-act §2.2 |
 
 Slice discipline is unchanged: **one vertical slice = one commit**, tests in the same commit,
 `che test-lock` honoured when `TEST_FREEZE=ON`, no planning artifact staged.
@@ -262,7 +262,7 @@ che decision_append "$WORKTREE_ROOT" "YOLO_EVIDENCE" "pr=${PR_URL} acs_total=${N
 The PR exists as a DRAFT. Review it the way a reviewer would and drive it to a clean state **before**
 any human is asked to look. Invoke the `che-code-review` skill in **Mode A (PR URL)**.
 
-Repeat, at most **5 iterations** (`MAX_REVIEW_ITERS`, default 5):
+Repeat, at most **2 iterations** (`MAX_REVIEW_ITERS`, default 2):
 
 1. Run `che-code-review` on `<PR_URL>` and collect the findings by severity.
 2. **Clean?** Zero CRITICAL and zero HIGH → stop the loop and go to §0.8.
@@ -273,8 +273,8 @@ Repeat, at most **5 iterations** (`MAX_REVIEW_ITERS`, default 5):
 che decision_append "$WORKTREE_ROOT" "YOLO_REVIEW_ITER" "i=${I} critical=${C} high=${H} pushed=true"
 ```
 
-**End of loop:** clean → §0.8. Reached 5 iterations with CRITICAL or HIGH still open → **STOP** and
-call the user with the residual findings and the report path. Never push a 6th iteration, never lower
+**End of loop:** clean → §0.8. Reached 2 iterations with CRITICAL or HIGH still open → **STOP** and
+call the user with the residual findings and the report path. Never push a 3rd iteration, never lower
 the threshold, never dismiss a finding to escape the loop.
 
 ## 0.8 Phase G — Green-CI gate and mark the PR ready
@@ -339,7 +339,7 @@ Close with `che decision_append "$WORKTREE_ROOT" "YOLO_COMPLETE" "status=<COMPLE
 | Push / PR creation failure | C | Command, exit code, remote message |
 | App setup failure | D | Command and the last 20 lines |
 | Any AC `FAIL` or `BLOCKED` | D | AC ids and evidence kinds |
-| Review loop exhausted (5 iterations, CRITICAL/HIGH still open) | F | Residual findings + report path |
+| Review loop exhausted (2 iterations, CRITICAL/HIGH still open) | F | Residual findings + report path |
 | CI red after the review loop | G | Failing check + run URL + log tail |
 
 ## 2. What YOLO never does
@@ -354,7 +354,7 @@ Close with `che decision_append "$WORKTREE_ROOT" "YOLO_COMPLETE" "status=<COMPLE
   go inline in the comment body, never committed and never named by a local path.
 - Never skips, softens or overrides a ship gate, a secret scan, or the worktree binding check.
 - Never merges, force-pushes, or rewrites existing slice commits.
-- Never runs more than 5 review iterations, and never marks a PR ready with an open CRITICAL/HIGH, a
+- Never runs more than 2 review iterations, and never marks a PR ready with an open CRITICAL/HIGH, a
   `FAIL` or `BLOCKED` AC, or a red or pending CI.
 - Never commits evidence, reports, specs, task graphs or decision logs into the repository.
 - Never invents a test result, a URL, or a capability it could not probe.

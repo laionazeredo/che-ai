@@ -689,13 +689,16 @@ The Developer implements the task **slice by slice** (SPEC §4.5 `F0..FN`). For 
 
 1. **Implement the slice** — invoke `che-developer` scoped to that slice (not the whole task). Wait until
    the slice's tests are green.
-2. **PAIR REVIEW** — invoke `che-pair` (skill) as a distinct subagent with the slice diff + TASK ENVELOPE
-   + SPEC §1. It returns `{verdict, rounds, blocking_findings[]}`.
-3. **Resolve:**
+2. **PAIR REVIEW (opt-in — default OFF).** Run `che-pair` only when `PAIR_REVIEW=ON` for this session,
+   or when the slice is high-risk (security/PII/RLS/migration, or ≥10 files). Otherwise skip to step 5 and
+   log `PAIR_REVIEW_SKIPPED`. When it runs, invoke `che-pair` (skill) as a distinct subagent with the
+   slice diff + TASK ENVELOPE + SPEC §1. It returns `{verdict, rounds, blocking_findings[]}`.
+3. **Resolve (only when step 2 ran):**
    - CRITICAL/HIGH **with citation** → dev fixes (round 2) and `che-pair` re-reviews once. Still failing →
      escalate via the `che-pair` §7 menu (A fix / B override logged / C back to SPEC). Never a round 3.
    - MEDIUM/LOW → logged and deferred; advance.
    - `verdict = PASS` → continue to step 4.
+   - Step 2 skipped → continue straight to step 5.
 4. **HUMAN GATE — only when `REVIEW_MODE = INCREMENTAL`:**
    - Present the **SLICE REVIEW REPORT** (format in §2.2.2) and **STOP**.
    - `A` = approve → commit · `B` = adjust → back to Developer (if the diff changes, re-run `che-pair`
@@ -722,7 +725,8 @@ The Developer implements the task **slice by slice** (SPEC §4.5 `F0..FN`). For 
 - The slice's tests go **in the same commit** — never a separate `test:` commit for the same behaviour.
 - Only files inside the TASK ENVELOPE blast radius. **NEVER** `git add .` / `git add -A`.
 - **NEVER** commit planning artifacts (`che-ship` §0.8 blacklist: specs, task graphs, decisions, reports).
-- Order is fixed: tests green → `che-pair` PASS → (INCREMENTAL) user `A` → `che test-lock verify`
+- Order is fixed: tests green → (`che-pair` PASS, only when §2.2 step 2 ran) → (INCREMENTAL) user `A` →
+  `che test-lock verify`
   (when `TEST_FREEZE=ON`; exit 0 required) → commit → `che test-lock record … --files <this slice's
   test files>`.
 - **Test freeze (`TEST_FREEZE=ON`, §1.5.3):** a locked test is immutable for the rest of the task and
