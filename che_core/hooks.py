@@ -374,17 +374,15 @@ def posttooluse_3layer_dedup(input_json: Dict[str, Any]) -> Dict[str, Any]:
     if not filtered_lines:
         return {"decision": "allow"}
 
-    # Check duplicates in SKILL.md files
+    # Check duplicates against each SKILL.md's line set — one read per skill, exact-line match.
     dup_hits = []
     for skill_file in skills_dir.rglob("SKILL.md"):
         try:
             with open(skill_file, "r", encoding="utf-8") as f:
-                skill_content = f.read()
-                for line in filtered_lines:
-                    if line in skill_content:
-                        dup_hits.append(f"{skill_file}: {line}")
+                skill_lines = {ln.strip() for ln in f}
         except Exception:
-            pass
+            continue
+        dup_hits.extend(f"{skill_file}: {line}" for line in filtered_lines if line in skill_lines)
 
     if len(dup_hits) < 4:
         return {"decision": "allow"}

@@ -18,6 +18,8 @@ ACT = "skills/che-act/SKILL.md"
 SHIP = "skills/che-ship/SKILL.md"
 RULES = "CHE_RULES.md"
 CONTRACTS = "skills/engineering-contracts/SKILL.md"
+# The gh-stack appendix (C) lives in the skill's reference surface, not in the always-loaded SKILL.md.
+CONTRACTS_APPENDICES = "skills/engineering-contracts/references/appendices.md"
 REFERENCE = "REFERENCE_USER_RULES_MINIFIED.md"
 
 ANCHORS = {
@@ -36,6 +38,8 @@ ANCHORS = {
     ],
     CONTRACTS: [
         "opt-in only",
+    ],
+    CONTRACTS_APPENDICES: [
         "The user explicitly requested a stack",
     ],
     REFERENCE: [

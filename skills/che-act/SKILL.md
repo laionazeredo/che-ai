@@ -689,13 +689,16 @@ The Developer implements the task **slice by slice** (SPEC §4.5 `F0..FN`). For 
 
 1. **Implement the slice** — invoke `che-developer` scoped to that slice (not the whole task). Wait until
    the slice's tests are green.
-2. **PAIR REVIEW** — invoke `che-pair` (skill) as a distinct subagent with the slice diff + TASK ENVELOPE
-   + SPEC §1. It returns `{verdict, rounds, blocking_findings[]}`.
-3. **Resolve:**
+2. **PAIR REVIEW (opt-in — default OFF).** Run `che-pair` only when `PAIR_REVIEW=ON` for this session,
+   or when the slice is high-risk (security/PII/RLS/migration, or ≥10 files). Otherwise skip to step 5 and
+   log `PAIR_REVIEW_SKIPPED`. When it runs, invoke `che-pair` (skill) as a distinct subagent with the
+   slice diff + TASK ENVELOPE + SPEC §1. It returns `{verdict, rounds, blocking_findings[]}`.
+3. **Resolve (only when step 2 ran):**
    - CRITICAL/HIGH **with citation** → dev fixes (round 2) and `che-pair` re-reviews once. Still failing →
      escalate via the `che-pair` §7 menu (A fix / B override logged / C back to SPEC). Never a round 3.
    - MEDIUM/LOW → logged and deferred; advance.
    - `verdict = PASS` → continue to step 4.
+   - Step 2 skipped → continue straight to step 5.
 4. **HUMAN GATE — only when `REVIEW_MODE = INCREMENTAL`:**
    - Present the **SLICE REVIEW REPORT** (format in §2.2.2) and **STOP**.
    - `A` = approve → commit · `B` = adjust → back to Developer (if the diff changes, re-run `che-pair`
@@ -705,6 +708,11 @@ The Developer implements the task **slice by slice** (SPEC §4.5 `F0..FN`). For 
 5. **SLICE COMMIT** — the Developer commits the approved slice as **exactly ONE** conventional commit
    (§2.2.1). Then advance to the next slice.
 6. After the LAST slice → proceed to §2.3.
+
+> **Digest (task close, mandatory).** Emit once when the task's last slice lands, before §2.3:
+> status (task done · n slices · n commits · tests green) · needs-you `none` · ≤3 key changes · the
+> slice/AC shape table once ≥3 slices exist · confidence · next. It is the managerial read-out — the
+> slice detail stays in the diffs and the report artifacts.
 
 > Pair contract, loop bounds and escalation live in the `che-pair` skill (single source of truth) — do
 > NOT restate them here.
@@ -717,7 +725,8 @@ The Developer implements the task **slice by slice** (SPEC §4.5 `F0..FN`). For 
 - The slice's tests go **in the same commit** — never a separate `test:` commit for the same behaviour.
 - Only files inside the TASK ENVELOPE blast radius. **NEVER** `git add .` / `git add -A`.
 - **NEVER** commit planning artifacts (`che-ship` §0.8 blacklist: specs, task graphs, decisions, reports).
-- Order is fixed: tests green → `che-pair` PASS → (INCREMENTAL) user `A` → `che test-lock verify`
+- Order is fixed: tests green → (`che-pair` PASS, only when §2.2 step 2 ran) → (INCREMENTAL) user `A` →
+  `che test-lock verify`
   (when `TEST_FREEZE=ON`; exit 0 required) → commit → `che test-lock record … --files <this slice's
   test files>`.
 - **Test freeze (`TEST_FREEZE=ON`, §1.5.3):** a locked test is immutable for the rest of the task and
@@ -849,21 +858,24 @@ Path = `$CHE_SESSION_DIR/summary/<slug>/YYYYMMDD-HHMMSS-session-final.md`. NEVER
 - Assign reviewers
 ```
 
-### 3.4 Report to user
+### 3.4 Report to user — the Digest (managerial, mandatory)
 
-Print concise English summary:
-- Delivered tasks
-- Main stats
-- Artifact locations (all OUTSIDE worktree via canonical helper):
-  - Task envelopes
-  - Dispatcher config
-  - Manual test plan
-  - Test spec smoke
-  - Decisions log
-  - Final summary
-  - Parallel dispatcher reports
-  - Task graph + gh-stack plan
-- Ready for `/che-ship` or manual validation.
+Emit the **Digest** (root `AGENTS.md` → "Agent Output Contract"): the six fields below. This is the
+task's closing read-out, not an artifact dump.
+
+| Field | Content |
+| --- | --- |
+| ✅ Status | tasks delivered · slices · commits · tests green |
+| ❓ Needs you | `none` (ready to ship) — or the one decision blocking ship |
+| 🧩 Key changes | ≤3 bullets, one thought each |
+| 📊 Shape | a table or Mermaid once ≥3 tasks, slices or ACs are compared |
+| Confidence | `high` · `medium` · `low` + one clause |
+| ▶ Next | `/che-ship`, or the single next action |
+
+Artifact paths stay available but go **under** the digest as a short "References" line — never a wall
+of paths. All paths are OUTSIDE the worktree (canonical helper): task envelopes · dispatcher config ·
+manual test plan · test spec smoke · decisions log · final summary · dispatcher reports · task graph +
+gh-stack plan.
 
 ---
 

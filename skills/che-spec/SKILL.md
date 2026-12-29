@@ -272,6 +272,16 @@ Three subsections EXACTLY:
 - **Optional CANONICAL OVERRIDE bullet (insert ONLY if user explicitly requires horizontal planning / layer-by-layer execution. Pattern identical to §1.4 EXPLICIT_OVERRIDE_FEATURE_FLAGS_FORCE literal).** Add as LAST bullet inside `### ❌ CANNOT TOUCH` or as a dedicated sub-bullet immediately after `External services touched`, NEVER anywhere else:
   `- EXPLICIT_OVERRIDE_HORIZONTAL_PLAN: <1-line justification ≤ 120 chars>`
   Without this verbatim literal + justification → V17 Horizontal Plan Detector + G-VS-1/2/3/4 gates will REJECT the spec and any derived task graph. With the literal present → V17 passes, and che-act §0.5 appends matching entry to `decisions.log.jsonl` with type=`EXPLICIT_OVERRIDE_HORIZONTAL_PLAN`.
+- **MINIMUM-DESIGN MANDATE (mandatory — velocity).** The SPEC designs the *smallest* change that
+  satisfies the §4 acceptance criteria, and nothing else:
+  - **Blast radius beats elegance.** Prefer editing an existing file over creating one; prefer extending
+    an existing function/route/table over a new abstraction. Every `CAN CREATE` entry must name the AC
+    that forces it — an entry without an AC justification is an over-engineering FAIL (Simplicity Bias,
+    engineering-contracts §1) and che-scope-checker's LEAN checks will flag it downstream.
+  - **No speculative seams.** No interface, flag, config key or layer is introduced "for later". Write
+    the SPEC so the LEAN checks pass by construction, not by exception.
+  - **The deliverable is the acceptance criteria**, not a blueprint. Where §7 is empty, the
+    implementation choices belong to the Developer, bounded only by §2 and §3.
 
 ### §3 CONTRACTS (DbC — PRE / POST / INVARIANTS)
 Header: `## §3 CONTRACTS (Design by Contract)`
@@ -506,6 +516,12 @@ Header: `## §5 VERIFICATION MATRIX (Bilateral — B → Test → B)`
 > **Purpose:** Living TODO checklist that che updates AUTOMATICALLY in each SM/Developer/QA loop.
 > **Traceability chain:** (1) Spec §4 B-ID → (2) test whose title/doc comment verifies that behaviour → (3) Resultado/evidence sha256. The link lives in THIS matrix (path + line range), never as a planning reference inside the code (RULE 7.9).
 > **Scope-checker CHECK2 validates the reverse: (2) → (1) + (3).**
+> **VERIFICATION-FIRST MANDATE (mandatory — velocity).** Behaviour that cannot be checked automatically
+> is not done. Every §4 B-ID must name a lane that runs without a human — `unit`, `api`, `cli` or `test`
+> — and a real test file in the matrix below. An AC observable only by reading internals (a private
+> field, in-memory state) is a design defect: change the plan to add the observable seam (public return
+> value, response field, log line, endpoint) so the behaviour becomes verifiable. `manual` is allowed
+> only for genuine UI/visual steps, reported as `HUMAN_REQUIRED` — never silently promoted to PASS.
 
 MANDATORY Markdown table (B-IDs first, then AB-IDs below):
 | Anchor (B or AB) | Status (Planned|Written|Passed|Failed|Skipped) | Test file ABSOLUTE PATH (real path inside bound worktree) | Evidence sha256 (stdout/err hash or screenshot png hash) | QA Owner Assigned | Notes |

@@ -425,7 +425,7 @@ Minimum rows: `ceil(B_COUNT / 3)` assertions per SPEC.
 For any `/che-ship` command or similar:
 - ALWAYS use `gh` CLI (user rules: GitHub = gh CLI).
 - Atomic commits + conventional commits.
-  - **Full body of conventional commits (valid types + regex + examples):** `engineering-contracts` SKILL Appendix B.
+  - **Full body of conventional commits (valid types + regex + examples):** `engineering-contracts` `references/appendices.md` §B.
 - **Slice commits from `che-act` (1 vertical slice = 1 commit) are kept as-is — never re-grouped or squashed by default.**
 - Commit plan ALWAYS presented to the user BEFORE any `git commit` **not already approved slice-by-slice**.
 - Wait for EXPLICIT user approval before committing. `REVIEW_MODE=FINAL` (chosen at the task-graph gate, overridable mid-run) moves that approval to the ship commit plan instead of a per-slice gate.
@@ -446,7 +446,7 @@ For any `/che-ship` command or similar:
 >
 > **Default:** ONE PR per delivery. Large scope is split into smaller slices inside that PR.
 >
-> **Full body workflow (when-to-use + commands + examples):** `engineering-contracts` SKILL Appendix C — gh-stack Workflow Reference.
+> **Full body workflow (when-to-use + commands + examples):** `engineering-contracts` `references/appendices.md` §C — gh-stack Workflow Reference.
 
 **Che gh-stack hard rules:**
 1. **WHEN to use gh-stack:** only when the user explicitly asks for a stack in the current session ("gh-stack", "stack of PRs", "multiple PRs", "entregar em várias PRs"). Task count, file count and diff size are **never** triggers, and the agent never proposes a stack on its own.
