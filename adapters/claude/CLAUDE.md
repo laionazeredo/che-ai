@@ -14,6 +14,10 @@ The Che shared rule package loads into Claude Code via **five orthogonal injecti
 The authoritative engineering rulebook is the **engineering-contracts skill** (loaded via the skills folder above).
 Do **not** duplicate engineering rules in this file; follow the skill.
 
+## Agent output contract (managerial by default)
+
+Every response and every generated document is **decision-first**, summarised and visual-first — never a raw operational dump. For status, phase boundaries and completion, emit the **Digest**: status (one line) · decision needed (or `none`) · ≤3 key changes · a table or Mermaid once ≥3 items are compared or sequenced · confidence · next step. One decision at a time, no option menu beyond two choices, no walls of prose. Full rules: `engineering-contracts` §18 + §23.
+
 ## Skill resolution order (project → repository → global)
 
 Claude Code auto-discovers only user-scope (`~/.claude/skills/`) and repository-scope skills. **Project-scope skills are NOT auto-discovered**: before choosing any skill, run `che skills list --repo <repo-root>` — it resolves project → repository → global deterministically, marks shadowed duplicates, and never guesses the project slug.

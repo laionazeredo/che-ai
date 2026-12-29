@@ -10,6 +10,10 @@ $CHE_HOME/skills/engineering-contracts/SKILL.md
 
 Do not duplicate engineering rules in this file.
 
+## Agent output contract (managerial by default)
+
+Every Codex response and every generated document is **decision-first**, summarised and visual-first — never a raw operational dump. For status, phase boundaries and completion, emit the **Digest**: status (one line) · decision needed (or `none`) · ≤3 key changes · a table or Mermaid once ≥3 items are compared or sequenced · confidence · next step. One decision at a time, no option menu beyond two choices, no walls of prose. Full rules: `engineering-contracts` §18 + §23.
+
 ## Canonical Che workflow
 
 Feature/refactor workflow:

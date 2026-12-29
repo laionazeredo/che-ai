@@ -8,6 +8,34 @@ This document defines the rules and architectural boundaries for **AI coding age
 
 ---
 
+## Agent Output Contract — Managerial by Default (ALWAYS ON)
+
+> Applies to **every agent response and every Che-generated document**. Never a raw operational dump.
+> Full rules live in the `engineering-contracts` skill: **§18** (verbosity + diagonal formatting) and
+> **§23** (plain language + mandatory 5-line header). This block adds only the **Digest** shape and
+> *where it must be emitted* — it does not repeat those bodies.
+
+**Every response is decision-first.** Lead with the answer or the decision; mechanism goes underneath.
+
+**Digest** — the single shape used for status, phase boundaries and completion:
+
+| Field | Content |
+| --- | --- |
+| ✅ Status | one line: what is DONE / where we are |
+| ❓ Needs you | the ONE decision required now, or `none` |
+| 🧩 Key changes | ≤3 bullets, one thought each |
+| 📊 Shape | table or Mermaid as soon as ≥3 items are compared or sequenced; prose only connects shapes |
+| Confidence | `high` · `medium` · `low` — one clause on why |
+| ▶ Next | the single next action, or `nothing — informational` |
+
+**Emission points (mandatory):** every phase boundary of `che-yolo` (§0.2–§0.9), every task close in
+`che-act` (§2.2) and its final report (§3.4), every gate and the report in `che-ship` (§0.9, §5).
+
+**Banned in the default output:** walls of prose; more than one decision at a time; option menus with
+more than two choices; restating what the user just said. Deep-dive only on explicit request (§18).
+
+---
+
 ## 0. Distribution & Entry Points (September 2026)
 
 > 🔴 **MANDATORY NOTICE for agents and humans — slash commands stay.**
