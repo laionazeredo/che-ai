@@ -239,19 +239,35 @@ Rules from engineering-contracts are ACTIVE:
 - **Reuse before create** — if Q2 found reusable code, use it
 - **Simplicity Bias (engineering-contracts §1)** — apply the ordered solution-selection rule; DEFER edge cases / generalisations no current AC demands and record each deferral (never a silent omission)
 
-### 3.5 Refactor (green → clean)
+### 3.5 Improvement round (green → green) — one bounded pass before you advance
 
-Only now:
-- Remove duplication
-- Extract small helpers if readability suffers
-- Add missing inline type narrowing
+A single, cheap review of the increment this slice just produced — the files the slice touched,
+nothing more. Not a rewrite and not new scope: a pass over your own diff, bounded in time and size.
+Improve without inflating — fix what is wrong or obviously wasteful, leave what is already right.
+
+Walk all five axes; state each outcome (fixed / nothing to fix) so `che-pair` (§3.6) sees it:
+
+1. **Simplicity** — remove the *accidental* complexity the increment added. Apply the Simplicity Bias
+   (`engineering-contracts` §1): the smallest change the ACs allow.
+2. **Clean code** — legibility and clarity: intention-revealing names, small functions, no dead or
+   commented-out code, comments that explain *why*; tighten any type the increment loosened.
+3. **Blast radius** — reuse before create: is there existing code to call instead of new code to
+   write? Can fewer lines move? The smaller diff wins.
+4. **Security** — did the increment open a hole (unvalidated input at a boundary, secret or PII in a
+   log, injection, missing authz)? Close it here; simplicity never buys a security regression.
+5. **Performance** — did the increment slow a hot path (extra I/O, N+1, needless work in a loop)?
+   Apply the cheapest fix that removes the regression.
+
+**MANDATORY — re-run the slice's tests and confirm GREEN before returning control (§3.6).** An
+improvement that turns the suite red is reverted or fixed until it is green again; never advance on a
+red suite.
 
 ### 3.6 Slice boundary — return control for pair review
 
 When the task is decomposed into vertical slices (SPEC §4.5), implement ONE slice at a time. When the
-current slice's tests are green, **STOP and return control to the SM** so `che-pair` can review that
-slice before you start the next one. Do NOT start the next slice until the pair returns `PASS` (or the
-finding is resolved / escalated per the `che-pair` §7 menu).
+improvement round (§3.5) leaves the slice's tests green, **STOP and return control to the SM** so
+`che-pair` can review that slice before you start the next one. Do NOT start the next slice until the
+pair returns `PASS` (or the finding is resolved / escalated per the `che-pair` §7 menu).
 
 ### 3.7 Slice commit — 1 slice = 1 commit
 
