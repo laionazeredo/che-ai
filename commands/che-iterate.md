@@ -14,7 +14,12 @@ IMMEDIATELY invoke **`che-iterate`** Skill.
 Preflight (do NOT skip):
 - Confirm the bound worktree via the Level 1 registry (§19) — never infer it from the CWD.
 - `cd <worktree> && git status --porcelain` — record the starting state; HEAD before = `git rev-parse HEAD`.
-- If `--pr=<URL>`: `gh pr view <URL> --json headRefName` → check out that branch first.
+- If `--pr=<URL>`: reject anything that is not a canonical GitHub PR URL
+  (`^https://github\.com/[^/]+/[^/]+/pull/[0-9]+$`) and always pass it **quoted** (`"$URL"`) so shell
+  metacharacters in the input cannot be parsed as command syntax. Check the PR head out **fork-aware** with
+  `gh pr checkout "$URL"` — never a bare `headRefName`, which a same-named local branch from a fork PR can
+  shadow. Then verify the checkout before touching code: `gh pr view "$URL" --json headRefOid --jq
+  .headRefOid` must equal `git rev-parse HEAD`.
 
 The prompt is either a **change** (code moves) or an **analysis** (code stays). Decide which from the
 prompt; when it is ambiguous, ASK — never assume a change.

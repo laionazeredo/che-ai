@@ -96,6 +96,7 @@ def run_preflight(worktree_root: str, session_id: str):
     ship_code_review_report = get_report_path("ship-code-review", "md")
     ship_compliance_heavy_report = get_report_path("ship-compliance-heavy", "md")
     ship_qa_gate_log = get_report_path("ship-qa-gate", "log")
+    ship_consistency_report = get_report_path("ship-increment-consistency", "md")
 
     backup_dir = Path(paths["CHE_WORKSPACE_SHARED"]) / QUARANTINE_DIRNAME
     backup_dir.mkdir(parents=True, exist_ok=True)
@@ -104,6 +105,7 @@ def run_preflight(worktree_root: str, session_id: str):
     print(f"SHIP_CODE_REVIEW_REPORT={ship_code_review_report}")
     print(f"SHIP_COMPLIANCE_HEAVY_REPORT={ship_compliance_heavy_report}")
     print(f"SHIP_QA_GATE_LOG={ship_qa_gate_log}")
+    print(f"SHIP_CONSISTENCY_REPORT={ship_consistency_report}")
     print(f"ARTIFACT_CLEANUP_BACKUP_DIR={backup_dir}")
     print("\nPreflight complete. Export these variables to use in the subsequent gates.")
 

@@ -1,6 +1,6 @@
 ---
 name: "che-ship"
-description: "End-of-task ship command. EXECUTES 4 EXECUTABLE GATES in non-negotiable order BEFORE any git ops (fail-fast): §0.9.1 che-scope-checker (delivery+LEAN 6-checks, APPROVED≥7.0) → §0.9.2 che-code-review Mode B (0C + ≤2H auto-fix-and-commit WITHOUT asking user; else block) → §0.9.3 che-compliance HEAVY full scan (0C 0H) → §0.9.4 QA gate optional flag --run-qa. After: atomic conventional commits on worktree, git push, opens DRAFT PR against default branch with structured description, assigns PR to user. Invoke ONLY after all che tasks DONE, or when user explicitly runs /che-ship."
+description: "End-of-task ship command. EXECUTES 5 EXECUTABLE GATES in non-negotiable order BEFORE any git operation (fail-fast): §0.9.1 che-scope-checker (delivery+LEAN 6-checks, APPROVED≥7.0) → §0.9.2 che-code-review Mode B (0C + ≤2H auto-fix WITHOUT asking user; else block) → §0.9.3 che-compliance HEAVY full scan (0C 0H) → §0.9.4 QA gate (ON by default; --qa=<minimal|normal|full>) → §0.9.4b post-increment consistency (documentation · observability · env-var drift · affected pre-existing tests). Remediation and commits happen only AFTER every gate passes. Then: atomic conventional commits on worktree, git push, opens DRAFT PR against default branch with structured description, assigns PR to user. Invoke ONLY after all che tasks DONE, or when user explicitly runs /che-ship."
 ---
 
 # Che — Ship (commit + push + open PR)
@@ -23,7 +23,7 @@ It runs ONLY after the user says "I believe everything is OK" and is prepared to
 2. **`gh` CLI is available and authenticated.** Run `gh auth status` silently. If not authenticated → guide user to `gh auth login` and stop.
 3. **Worktree has uncommitted changes OR new commits ready to push.** `git status` is not clean OR branch is behind/ahead.
 4. No uncommitted `.env` / secret files being committed.
-5. (If the user ran via che) all tasks are marked DONE in `task_graph.md`. Compliance + scope + review gates are EXECUTABLE CODE in §0.9.1→§0.9.4 and will run NOW before any git operation; §0.5 item 5 legacy-text compliance requirement is replaced entirely by gate §0.9.3 execution. If user explicitly passed `--skip-gates` (override flag): log EXPLICIT_OVERRIDE entry to decision.log with user verbatim justification, SKIP all 4 gates, jump directly to §1 Git Housekeeping. No other bypass path exists.
+5. (If the user ran via che) all tasks are marked DONE in `task_graph.md`. Compliance + scope + review + QA + consistency gates are EXECUTABLE CODE in §0.9.1→§0.9.4b and will run NOW before any git operation; §0.5 item 5 legacy-text compliance requirement is replaced entirely by gate §0.9.3 execution. If user explicitly passed `--skip-gates` (override flag): log EXPLICIT_OVERRIDE entry to decision.log with user verbatim justification, SKIP all 5 gates, jump directly to §1 Git Housekeeping. No other bypass path exists.
 
 If any precondition fails → report exactly which, stop execution, ask user.
 
@@ -137,7 +137,7 @@ If the script reports tracked files (exit code 2), present options (A or B) to t
 | 🔴 REJECTED (score <5.0 OR any 🔴 in CHECK 1 Delivery / CHECK 4 Env / CHECK 3 Mandatory Docs) | 🔴 BLOCK SHIP | Present findings to user. DOES NOT offer direct override option (requires new round). Suggest: fix → run standalone /che-scope-checker → then re-run /che-ship. |
 
 **Output artifacts:**
-- `$SHIP_SCOPE_CHECK_REPORT` — full 6-checks report with SCOPE × LEAN final score. Final structure: `$CHE_WORKSPACE_SHARED/report/ship-<wt-slug>/YYYYMMDD-HHMMSS-ship-scope-check.md` (sorted by timestamp prefix, grouped by related worktree).
+- `$SHIP_SCOPE_CHECK_REPORT` — full 6-checks report with SCOPE × LEAN final score. Final structure: `$CHE_WORKSPACE_SHARED/reports/ship-<wt-slug>/YYYYMMDD-HHMMSS-ship-scope-check.md` (sorted by timestamp prefix, grouped by related worktree).
 - Decision log entry via official helper: `che decision_append "$WORKTREE_ROOT" "SHIP_GATE_0_9_1" "verdict=${verdict} score=${final_score} source=${SCOPE_SOURCE} report=${SHIP_SCOPE_CHECK_REPORT}"`.
 - NO artifact is created inside `<WORKTREE_ROOT>` (assert outside helper already locks exit 99 if path lands there; §0.8 blacklist ensures redundant cleanup).
 
@@ -147,7 +147,9 @@ If the script reports tracked files (exit code 2), present options (A or B) to t
 
 > **NON-NEGOTIABLE USER VERBATIM RULE:**
 > _"in the case of code review, in the case of <= 2 high findings, already fix and commit and proceed with ship without even asking me. But otherwise, perfect."_
-> **This rule has no exceptions.** ASK NOTHING to the user in the ≤ 2 HIGH branch. Auto-remediate, commit, proceed. If CRITICAL ≥1 or HIGH ≥3 → block and present.
+> **This rule has no exceptions.** ASK NOTHING to the user in the ≤ 2 HIGH branch. Auto-remediate and
+> proceed — but the remediation **commit** is created automatically only once every gate has passed (never
+> before §0.9.4b), so a later block never leaves a commit behind. If CRITICAL ≥1 or HIGH ≥3 → block and present.
 
 **Purpose:** Run `che-code-review` skill in **Mode B — Local Worktree** (diff of current worktree against `<DEFAULT_BRANCH>` already determined in preamble). Post-processing of the result with the ≤ 2 HIGH threshold rule.
 
@@ -187,7 +189,7 @@ ELSE:
 
 #### BRANCH A: AUTO-REMEDIATE-AND-CONTINUE (0 CRITICAL + ≤ 2 HIGH)
 
-**Goal:** Automatically fix HIGH findings that are `auto_fixable=true`, commit with conventional commit, and proceed to gate 0.9.3 **without any user interaction.**
+**Goal:** Automatically fix HIGH findings that are `auto_fixable=true` and **stage** them (the commit is deferred until every gate has passed), then proceed to gate 0.9.3 **without any user interaction.**
 
 **2.A.1 — Filter auto-fixable HIGH findings:**
 ```
@@ -203,29 +205,32 @@ For each `f` in `<FIXABLE_HIGHS>`:
 3. DO NOT add comments in edits. Maintain file style.
 4. If any Edit fails (old_string mismatch): **abort only this specific finding**, log `AUTO_REMEDIATE_FAILED` in decision.log with file+line, continue with others. Do not abort Branch A.
 
-**2.A.3 — Commit remediation with conventional commit (WITHOUT going through normal §1 — special commit):**
+**2.A.3 — Stage the remediation (DO NOT commit yet):**
 ```bash
 cd "$WORKTREE_ROOT"
 # 1. Re-run §0.8 blacklist stages 1-2 just for safety (ensure no artifact entered diff):
 #    (run same §0.8 stage 1 + 2 commands for unstaged)
 # 2. Stage only files modified by auto-fixes:
 git add -- <files_changed_by_fixes>
-# 3. EXACT conventional commit:
+# NO git commit here — the commit is created only after every gate has passed.
 N_FIXED=<total_high_fixes_applied>
 N_TOTAL_HIGH=<high_count>
-git commit -m "fix(review): auto-remediate code review HIGH findings ($N_FIXED/$N_TOTAL_HIGH)
-
-- Applied automated remediation for ≤ 2 HIGH findings per ship gate 0.9.2 rule
-- Remediation source: che-code-review Mode B against origin/<DEFAULT_BRANCH>
-- Unfixed HIGH (<= count) logged to decision.log as AUTO_REMEDIATE_UNFIXABLE"
 ```
+The single commit
+`fix(review): auto-remediate code review HIGH findings ($N_FIXED/$N_TOTAL_HIGH)` (body: auto-remediation
+per ship gate 0.9.2; source che-code-review Mode B against origin/<DEFAULT_BRANCH>; unfixable HIGH logged
+as AUTO_REMEDIATE_UNFIXABLE) is created **automatically, without asking the user** — but only **after
+§0.9.4b passes**, as the first action of §2.2. Committing any earlier would let a later 🔴 block the ship
+after a commit already exists, breaking the before-any-git-operation contract.
 
-**2.A.4 — Post-commit:**
+**2.A.4 — Post-staging:**
 - Decision log entry via official helper:
   ```bash
-  che decision_append "$WORKTREE_ROOT" "SHIP_GATE_0_9_2" "verdict=AUTO_REMEDIATED_PASSED critical=0 high=${N_TOTAL_HIGH} auto_applied=${N_FIXED} auto_failed=${Y} report=${SHIP_CODE_REVIEW_REPORT}"
+  che decision_append "$WORKTREE_ROOT" "SHIP_GATE_0_9_2" "verdict=AUTO_REMEDIATED_PASSED critical=0 high=${N_TOTAL_HIGH} auto_applied=${N_FIXED} auto_failed=${Y} staged=true commit=deferred report=${SHIP_CODE_REVIEW_REPORT}"
   ```
-- **PROCEED IMMEDIATELY TO GATE §0.9.3.** DO NOT RETURN to normal §1 Git Housekeeping. Special commit already done. Normal §1 will run and account only for remaining changes (if any).
+- **PROCEED IMMEDIATELY TO GATE §0.9.3** with the auto-fix edits still staged. DO NOT commit and DO NOT
+  RETURN to normal §1. §2.2 will create the deferred remediation commit (automatically) alongside the
+  remaining changes, only once all gates have passed.
 
 ---
 
@@ -258,10 +263,10 @@ If user chooses B (override):
 ---
 
 **Output artifacts gate 0.9.2:**
-- `$SHIP_CODE_REVIEW_REPORT` — full findings report. Final structure: `$CHE_WORKSPACE_SHARED/report/ship-<wt-slug>/YYYYMMDD-HHMMSS-ship-code-review.md` (sorted, grouped).
+- `$SHIP_CODE_REVIEW_REPORT` — full findings report. Final structure: `$CHE_WORKSPACE_SHARED/reports/ship-<wt-slug>/YYYYMMDD-HHMMSS-ship-code-review.md` (sorted, grouped).
 - Decision log entries via `che decision_append` helper according to Branch A or B.
 - Branch B: If OVERRIDE, each overridden finding uses: `che decision_append "$WORKTREE_ROOT" "REVIEW_OVERRIDE" "finding_id=${id} justification=${text}"`.
-- Branch A has 1 new commit in worktree prefixed `fix(review): auto-remediate...`.
+- Branch A leaves the auto-fix files **staged**; the `fix(review): auto-remediate...` commit is created in §2.2 only after all gates pass.
 
 ---
 
@@ -292,7 +297,7 @@ If user chooses B (override):
 - Categories 6-15: remaining from che-compliance skill.
 
 **Output artifacts:**
-- `$SHIP_COMPLIANCE_HEAVY_REPORT` — full scan report. Final structure: `$CHE_WORKSPACE_SHARED/report/ship-<wt-slug>/YYYYMMDD-HHMMSS-ship-compliance-heavy.md` (sorted, grouped).
+- `$SHIP_COMPLIANCE_HEAVY_REPORT` — full scan report. Final structure: `$CHE_WORKSPACE_SHARED/reports/ship-<wt-slug>/YYYYMMDD-HHMMSS-ship-compliance-heavy.md` (sorted, grouped).
 - Decision log entry via official helper: `che decision_append "$WORKTREE_ROOT" "SHIP_GATE_0_9_3" "verdict=${verdict} critical=${critical_count} high=${high_count} categories=${#scan_categories_ran} report=${SHIP_COMPLIANCE_HEAVY_REPORT}"`.
 
 ---
@@ -340,7 +345,7 @@ Automatically detects monorepo stack (attempt order):
   - (B) Override (REQUIRE user verbatim EXPLICIT_OVERRIDE text justifying WHY failing typecheck/lint/test MUST SHIP now — recorded in decision.log; override only allowed if (i) failure count is ≤2 known FLAKY tests AND (ii) justification cites an issue/ticket).
 
 **Output artifacts:**
-- `$SHIP_QA_GATE_LOG` — concatenated stdout of selected profile. Final structure: `$CHE_WORKSPACE_SHARED/report/ship-<wt-slug>/YYYYMMDD-HHMMSS-ship-qa-gate.log` (sortable timestamp, grouped). Atomic write via `che write_file_atomic` stdin pipe.
+- `$SHIP_QA_GATE_LOG` — concatenated stdout of selected profile. Final structure: `$CHE_WORKSPACE_SHARED/reports/ship-<wt-slug>/YYYYMMDD-HHMMSS-ship-qa-gate.log` (sortable timestamp, grouped). Atomic write via `che write_file_atomic` stdin pipe.
 - Decision log entry via helper: `che decision_append "$WORKTREE_ROOT" "SHIP_GATE_0_9_4" "verdict=${verdict} profile=${MINIMAL|NORMAL|FULL} tc_status=${status} lint_status=${status} test_status=${status} e2e_status=${status|N/A} override_logged=${yes|no} log=${SHIP_QA_GATE_LOG} evidence_manifest_sha256=${QA_EVIDENCE_MANIFEST_SHA:-N/A} evidence_workspace_path=${QA_EVIDENCE_MANIFEST_PATH:-N/A}"`.
 
 ---
@@ -357,8 +362,10 @@ Automatically detects monorepo stack (attempt order):
 > it extends the env-var axis to renames and removals and adds Checks C and D.
 
 **CHECK A — Documentation updated (reuse §0.9.1 CHECK 3).** Read the CHECK 3 verdict from the §0.9.1
-report. A `🔴 missing required docs` there → this gate FAILS naming the same files. Do NOT re-run the
-checker.
+report. Fail CHECK A on **every non-passing CHECK 3 result that indicates required documentation is
+missing or incomplete** — `🟡 PARTIAL`, `🔴 NOT DOCUMENTED` and `🔴 missing required docs` all FAIL,
+naming the same files; never key the failure on one literal string. Only a passing (🟢 FULL) CHECK 3
+clears CHECK A. Do NOT re-run the checker.
 
 **CHECK B — Env-var drift (reuse §0.9.1 CHECK 4, extended).** Start from the §0.9.1 CHECK 4 verdict (a
 NEW variable must have a declaration). ADD the directions CHECK 4 does not cover: a variable the diff
@@ -382,7 +389,11 @@ needed (a pure / presentational change). A failure a human must act on must be v
    test CI never ran.
 3. **Repair.** Red because the increment legitimately changed the expected behaviour → update the test in
    the same ship (it is part of the increment). Red because the increment is wrong → fix the increment.
-4. **No runner detected** (no affected tests resolvable, or the repo exposes no way to run them) → the
+4. **Re-run every affected check after any repair.** A repair is itself a change to the increment: after
+   it, re-run the affected pre-existing tests **and** every earlier gate (§0.9.1–§0.9.4) whose checks the
+   changed files or behaviour could invalidate — never ship an increment a check did not validate. Loop
+   until the affected tests are green and the re-run gates still pass.
+5. **No runner detected** (no affected tests resolvable, or the repo exposes no way to run them) → the
    status is **`SKIPPED (no runner detected)`**, surfaced to the user and into the decision log. It is
    **never reported PASS** — a silent green is exactly the false confidence this gate exists to remove.
 
@@ -396,8 +407,19 @@ needed (a pure / presentational change). A failure a human must act on must be v
 | Any check 🔴 (A missing docs · B env-var drift · C silent increment · D red test) | 🔴 **BLOCK SHIP** — present the failing check, the literal evidence (variable name / test id / missing log) and the fix. No override in the ≤2 branch here; a red pre-existing test is a correctness defect, not a style finding. |
 
 **Output artifacts:**
-- `$SHIP_CONSISTENCY_REPORT` — the four-check report: `$CHE_WORKSPACE_SHARED/report/ship-<wt-slug>/YYYYMMDD-HHMMSS-ship-increment-consistency.md`.
-- Decision log via helper: `che decision_append "$WORKTREE_ROOT" "SHIP_GATE_0_9_4b" "docs=${A} env=${B} observability=${C} affected_tests=${D} tests_executed=${N} skipped_reason=${R:-none} report=${SHIP_CONSISTENCY_REPORT}"`.
+- `$SHIP_CONSISTENCY_REPORT` — the four-check report, at the canonical plural location:
+  `$CHE_WORKSPACE_SHARED/reports/ship-<wt-slug>/YYYYMMDD-HHMMSS-ship-increment-consistency.md`. The path is
+  initialised by the §0.7.1 preflight (`SHIP_CONSISTENCY_REPORT=`), never composed ad hoc.
+- Decision log via helper — pass a **valid JSON object** as the payload (a bare `docs=… env=…` string is
+  not JSON and `append_decision_jsonl` stores it under `data.raw`, unqueryable), and cite the report so its
+  sha256 is bound:
+
+```bash
+che decision_append "$WORKTREE_ROOT" "SHIP_GATE_0_9_4b" \
+  "$(printf '{"docs":"%s","env":"%s","observability":"%s","affected_tests":"%s","tests_executed":%s,"skipped_reason":"%s","report":"%s"}' \
+     "$CHECK_A" "$CHECK_B" "$CHECK_C" "$CHECK_D" "$TESTS_EXECUTED" "${SKIPPED_REASON:-none}" "$SHIP_CONSISTENCY_REPORT")" \
+  --report "$SHIP_CONSISTENCY_REPORT"
+```
 
 ---
 
@@ -466,7 +488,7 @@ Append FINAL entry via official decision log helper:
 che decision_append "$WORKTREE_ROOT" "ALL_SHIP_GATES_PASSED" "gates=[0.9.1,0.9.2,0.9.3,0.9.4,0.9.4b,0.9.5] scores_scope=${score} effective_domain=${effective_domain} related_id=${RELATED_ID}"
 ```
 
-**Post-gates blacklist reminder:** All reports above were written EXCLUSIVELY in `$CHE_WORKSPACE_SHARED/report/${RELATED_ID}/YYYYMMDD-HHMMSS-*.{md,log,json}` (centralised helper built all paths). §0.8 blacklist stage 1-2 already ran and will continue to run in §2.2 before each commit to ensure NONE of these reports or decision artifacts accidentally enter user diff.
+**Post-gates blacklist reminder:** All reports above were written EXCLUSIVELY in `$CHE_WORKSPACE_SHARED/reports/${RELATED_ID}/YYYYMMDD-HHMMSS-*.{md,log,json}` (centralised helper built all paths). §0.8 blacklist stage 1-2 already ran and will continue to run in §2.2 before each commit to ensure NONE of these reports or decision artifacts accidentally enter user diff.
 
 ### 0.9.7 POST-GATE KNOWLEDGE FOLD (as-built spec + retrospective)
 
@@ -815,7 +837,7 @@ Final output to user chat in English:
 | ✅ Status | N commits applied · branch <branch> pushed · DRAFT PR <PR_URL> [assigned to you] |
 | ❓ Needs you | review the PR; mark "Ready for review" when satisfied |
 | 🧩 Key changes | ≤3 bullets, one per commit group |
-| 📊 Shape | gate table: scope <score> · review <0C/xH> · compliance <0C/0H> · qa <profile/status> |
+| 📊 Shape | gate table: scope <score> · review <0C/xH> · compliance <0C/0H> · qa <profile/status> · consistency <verdict> |
 | Confidence | high — all gates passed unless noted above |
 | ▶ Next | run the manual smoke test, then "Ready for review" |
 
@@ -826,6 +848,7 @@ References (paths only — all in che-sessions unless noted):
   • Code review (§0.9.2): $SHIP_CODE_REVIEW_REPORT
   • Compliance heavy (§0.9.3): $SHIP_COMPLIANCE_HEAVY_REPORT
   • QA gate log (§0.9.4): $SHIP_QA_GATE_LOG
+  • Increment consistency (§0.9.4b): $SHIP_CONSISTENCY_REPORT
   • Manual test plan: $MANUAL_TEST_PLAN_PATH
   • Decision log: $CHE_DECISIONS_PATH
 ```
@@ -856,6 +879,7 @@ References (paths only — all in che-sessions unless noted):
   • Code review (§0.9.2): $SHIP_CODE_REVIEW_REPORT
   • Compliance heavy (§0.9.3): $SHIP_COMPLIANCE_HEAVY_REPORT
   • QA gate log (§0.9.4): $SHIP_QA_GATE_LOG
+  • Increment consistency (§0.9.4b): $SHIP_CONSISTENCY_REPORT
 
 PR Stack (merge order = base first to top):
 ───────────────────────────────────────────────
