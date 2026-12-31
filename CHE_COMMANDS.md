@@ -13,7 +13,7 @@ The agent MUST recognise these and react immediately.
 > **Conceptual difference:** Commands = UX entry point (slash `/che-X`) ↔ Skills = content/executor of work.
 > DO NOT turn ALL commands into skills. The separation below is intentional (KISS).
 
-### Category A — 41 "heavy" commands = PREFLIGHT VALIDATION WRAPPER → invoke corresponding Skill / CLI module:
+### Category A — 43 "heavy" commands = PREFLIGHT VALIDATION WRAPPER → invoke corresponding Skill / CLI module:
 | Command | Skill / module | Why separate wrapper? |
 |---|---|---|
 | `/che-architect` | `che-architect` | Strategic system design: stack, infra, security, compliance, accessibility, and operations. |
@@ -57,6 +57,8 @@ The agent MUST recognise these and react immediately.
 | `/che-merge [worktree]` | `che-merge-resolver` | Per-hunk merge-conflict resolution with minimum blast radius; ambiguous hunks always ask. |
 | `/che-scope-check <target>` | `che-scope-checker` | Scope + LEAN audit of a PR or local worktree against the spec / task graph. |
 | `/che-ui-testing [scope]` | `ui-testing-contracts` (helper skill — **not yet shipped**) | RTL priority order, Playwright `byTestId` boilerplate and the `data-testid` convention lint. |
+| `/che-iterate <prompt>` | `che-iterate` | Applies a follow-up prompt (a change OR an analysis) to the CURRENT bound worktree or an open PR under the SAME slice standards: a mini-envelope (CAN TOUCH / CAN CREATE / CANNOT TOUCH) bounds the blast radius and `che-developer` runs its TDD loop + 5-axis improvement round; an analysis-only prompt writes nothing and leaves `git status` clean. Never merges. |
+| `/che-last-pass <PR_URL> <worktree>` | `che-last-pass` | Bounded pre-review quality pass over an open PR: `che-code-review` fixes every CRITICAL/HIGH then pushes, checks security + performance, confirms the increment updated the documentation and considered observability (reusing `che-scope-checker` CHECK 3/4), and refreshes the PR body. Never merges, never force-pushes. |
 
 ### Category B — 5 "light" commands = lightweight inline (5 lines to read/write markdown) → **DO NOT become skills (KISS)**:
 | Command | Inline implementation | Why NOT a skill? |
