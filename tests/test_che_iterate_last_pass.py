@@ -15,6 +15,7 @@ import pytest
 CHE_ROOT = Path(__file__).resolve().parent.parent
 
 ITERATE = "skills/che-iterate/SKILL.md"
+LAST_PASS = "skills/che-last-pass/SKILL.md"
 
 ITERATE_ANCHORS = [
     "che-developer",
@@ -29,8 +30,24 @@ ITERATE_ANCHORS = [
     "NEVER merges",
 ]
 
+LAST_PASS_ANCHORS = [
+    "che-code-review",
+    "CRITICAL",
+    "HIGH",
+    "headRefOid",
+    "--json body",
+    "observability",
+    "performance",
+    "push",
+    "NEVER merges",
+    "force-push",
+    "che compute_paths",
+    "CHE_WORKSPACE_SHARED",
+]
+
 COMMANDS = {
     "commands/che-iterate.md": "che-iterate",
+    "commands/che-last-pass.md": "che-last-pass",
 }
 
 
@@ -41,6 +58,11 @@ def _read(relative: str) -> str:
 @pytest.mark.parametrize("anchor", ITERATE_ANCHORS)
 def test_iterate_keeps_its_anchors(anchor: str) -> None:
     assert anchor in _read(ITERATE), f"che-iterate lost the anchor: {anchor!r}"
+
+
+@pytest.mark.parametrize("anchor", LAST_PASS_ANCHORS)
+def test_last_pass_keeps_its_anchors(anchor: str) -> None:
+    assert anchor in _read(LAST_PASS), f"che-last-pass lost the anchor: {anchor!r}"
 
 
 @pytest.mark.parametrize("relative,skill", COMMANDS.items())
