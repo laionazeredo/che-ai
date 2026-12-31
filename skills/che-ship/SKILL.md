@@ -93,11 +93,12 @@ If the script reports tracked files (exit code 2), present options (A or B) to t
 
 ## 0.9 EXECUTABLE QUALITY GATES (RUN BEFORE ANY GIT OPERATION — FAIL FAST ORDER)
 
-> **CANONICAL 4-PASS ORDER (non-negotiable — fail-fast by blast radius):**
+> **CANONICAL 5-PASS ORDER (non-negotiable — fail-fast by blast radius):**
 > 1. **§0.9.1 Scope + Lean delivery** (lowest compute cost, highest blast radius if wrong — shipping the wrong thing is the worst scenario)
 > 2. **§0.9.2 Code Review bugs** (depends on scope being correct; ≤2 HIGH = auto-remediate WITHOUT asking)
 > 3. **§0.9.3 Compliance security/PII** (since review and scope passed, we guarantee 0C 0H)
 > 4. **§0.9.4 QA — DEFAULT ON, 3 profiles: minimal / normal / full** (no flag = `minimal` profile; `--qa=<profile>` flag selects; unique bypass = user EXPLICIT_OVERRIDE logged in decision.log)
+> 5. **§0.9.4b Post-increment consistency** (documentation · observability · env vars · affected pre-existing tests — a diff can be complete and still ship four silent gaps)
 >
 > Any GATE with 🔴 status BLOCKS the ship. Gates 0.9.1 and 0.9.3 NEVER have auto-fix. Only Gate 0.9.2 has an auto-fix branch when threshold ≤ 2 HIGH findings. Gate 0.9.4 DOES NOT have a `--no-run-qa` flag. The only way to bypass is user EXPLICIT_OVERRIDE.
 >
@@ -344,6 +345,62 @@ Automatically detects monorepo stack (attempt order):
 
 ---
 
+### 0.9.4b GATE 4b — POST-INCREMENT CONSISTENCY (documentation · observability · env vars · affected tests)
+
+> **Why this gate exists:** a diff can be functionally complete and still ship four silent gaps — stale
+> documentation, an environment variable added / renamed / removed without its declaration following,
+> observability that was never considered, and a pre-existing test the increment breaks (frequently an
+> e2e suite CI does not run). This gate closes all four BEFORE any git operation.
+>
+> **R5 — reuse, never duplicate.** Checks A and B consume the `che-scope-checker` verdict already
+> produced at §0.9.1 (CHECK 3 = documentation, CHECK 4 = env vars). This gate never re-implements them;
+> it extends the env-var axis to renames and removals and adds Checks C and D.
+
+**CHECK A — Documentation updated (reuse §0.9.1 CHECK 3).** Read the CHECK 3 verdict from the §0.9.1
+report. A `🔴 missing required docs` there → this gate FAILS naming the same files. Do NOT re-run the
+checker.
+
+**CHECK B — Env-var drift (reuse §0.9.1 CHECK 4, extended).** Start from the §0.9.1 CHECK 4 verdict (a
+NEW variable must have a declaration). ADD the directions CHECK 4 does not cover: a variable the diff
+**renames** or **removes** must be updated wherever the repository declares it — `.env.example`, the
+runtime env parser (zod schema, settings module), infra/CI variable definitions, and any doc that names
+it. Grep the diff for `process.env.` / `os.environ` / config keys; for every added, renamed or removed
+name, confirm the declaration set moved with it. A drift → FAIL naming the literal variable and the stale
+or missing declaration path, so the doc/env axis is **never reported PASS**.
+
+**CHECK C — Observability considered (new).** The increment either added a log line at the right level on
+its new code path, updated the existing log the changed behaviour invalidated, or recorded why none is
+needed (a pure / presentational change). A failure a human must act on must be visible. State the verdict
+(added / updated / not-needed-with-reason); "nothing" with no reason → FAIL.
+
+**CHECK D — Affected pre-existing tests (new — the headline check).** Detect, run and repair:
+
+1. **Detect.** From the diff, derive the affected surface (changed modules, routes, CLI verbs, public
+   types) and map it to test files that already exist OUTSIDE the diff — unit, integration AND the e2e
+   suites CI frequently skips (e.g. a Playwright spec that only runs on demand).
+2. **Run.** Execute those pre-existing tests. A green build is NOT evidence here: the whole point is the
+   test CI never ran.
+3. **Repair.** Red because the increment legitimately changed the expected behaviour → update the test in
+   the same ship (it is part of the increment). Red because the increment is wrong → fix the increment.
+4. **No runner detected** (no affected tests resolvable, or the repo exposes no way to run them) → the
+   status is **`SKIPPED (no runner detected)`**, surfaced to the user and into the decision log. It is
+   **never reported PASS** — a silent green is exactly the false confidence this gate exists to remove.
+
+**PASS condition:** A ✅ + B ✅ + C ✅ or not-needed-with-reason + D ✅ **with ≥ 1 executed test id**.
+
+**Verdict handling:**
+| Result | Action |
+|---|---|
+| All four checks PASS | ✅ PASS GATE 4b → proceed to §0.9.5 domain gates |
+| D `SKIPPED (no runner detected)`, A/B/C PASS | ⚠️ **PASS_WITH_SKIP** — log it, name the skip in the PR body, proceed |
+| Any check 🔴 (A missing docs · B env-var drift · C silent increment · D red test) | 🔴 **BLOCK SHIP** — present the failing check, the literal evidence (variable name / test id / missing log) and the fix. No override in the ≤2 branch here; a red pre-existing test is a correctness defect, not a style finding. |
+
+**Output artifacts:**
+- `$SHIP_CONSISTENCY_REPORT` — the four-check report: `$CHE_WORKSPACE_SHARED/report/ship-<wt-slug>/YYYYMMDD-HHMMSS-ship-increment-consistency.md`.
+- Decision log via helper: `che decision_append "$WORKTREE_ROOT" "SHIP_GATE_0_9_4b" "docs=${A} env=${B} observability=${C} affected_tests=${D} tests_executed=${N} skipped_reason=${R:-none} report=${SHIP_CONSISTENCY_REPORT}"`.
+
+---
+
 ### 0.9.5 GATE 5 (NEW Three-Layer Domains v2) — Mandatory DOMAIN GATES for Non-Engineering Domains
 
 > **Precedence order resolve effective_domain (STOP at first non-null match):** (1) SPEC frontmatter `domain:` field → (2) Project Level 1.5 registry `domains[0]` array first entry → (3) DEFAULT FALLBACK `engineering`.
@@ -396,17 +453,17 @@ Execution steps (fixed order):
 
 ### 0.9.6 ALL GATES PASSED — Transition guard
 
-**Appears only if 0.9.1 ✅ + 0.9.2 ✅ (any branch that passed) + 0.9.3 ✅ + 0.9.4 ✅ OR SKIPPED + 0.9.5 DOMAIN ✅ OR SKIPPED (engineering default).**
+**Appears only if 0.9.1 ✅ + 0.9.2 ✅ (any branch that passed) + 0.9.3 ✅ + 0.9.4 ✅ OR SKIPPED + 0.9.4b ✅ OR PASS_WITH_SKIP + 0.9.5 DOMAIN ✅ OR SKIPPED (engineering default).**
 
 Print one-liner BEFORE starting §1 Git Housekeeping:
 ```
-🟢 ALL 5 EXECUTABLE SHIP GATES PASSED (scope-checker 6-checks · code-review · compliance-heavy · qa[minimal|normal|full] · domain-gates[<slug or skipped>])
+🟢 ALL 6 EXECUTABLE SHIP GATES PASSED (scope-checker 6-checks · code-review · compliance-heavy · qa[minimal|normal|full] · increment-consistency · domain-gates[<slug or skipped>])
 Proceeding to Git Housekeeping §1 → atomic conventional commit → push → open DRAFT PR.
 ```
 
 Append FINAL entry via official decision log helper:
 ```bash
-che decision_append "$WORKTREE_ROOT" "ALL_SHIP_GATES_PASSED" "gates=[0.9.1,0.9.2,0.9.3,0.9.4,0.9.5] scores_scope=${score} effective_domain=${effective_domain} related_id=${RELATED_ID}"
+che decision_append "$WORKTREE_ROOT" "ALL_SHIP_GATES_PASSED" "gates=[0.9.1,0.9.2,0.9.3,0.9.4,0.9.4b,0.9.5] scores_scope=${score} effective_domain=${effective_domain} related_id=${RELATED_ID}"
 ```
 
 **Post-gates blacklist reminder:** All reports above were written EXCLUSIVELY in `$CHE_WORKSPACE_SHARED/report/${RELATED_ID}/YYYYMMDD-HHMMSS-*.{md,log,json}` (centralised helper built all paths). §0.8 blacklist stage 1-2 already ran and will continue to run in §2.2 before each commit to ensure NONE of these reports or decision artifacts accidentally enter user diff.
