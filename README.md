@@ -7,7 +7,7 @@ Instead of each engineer keeping their own prompt library and each designer re-e
 The stack of ideas behind Che comes from four battle-tested methodologies we do not pretend to have invented:
 
 1. **[The Pragmatic Programmer](https://pragprog.com/the-pragmatic-programmer/) (Hunt & Thomas, 1999)** — Orthogonality, tracer bullets, DRY, good-enough software, plain text, and the Single-Source-of-Truth ethic. We call our opinions "pragmatic" specifically to inherit *this* body of work — not as a buzzword.
-2. **[Design by Contract™](https://en.wikipedia.org/wiki/Design_by_contract) (Bertrand Meyer, 1986)** — Preconditions, postconditions, class invariants, and fail-fast at boundaries. Every public `che_core/*` function and every `/che-ship` gate is a DbC contract: scope → review → compliance → QA, four executable gates, zero opinions.
+2. **[Design by Contract™](https://en.wikipedia.org/wiki/Design_by_contract) (Bertrand Meyer, 1986)** — Preconditions, postconditions, class invariants, and fail-fast at boundaries. Every public `che_core/*` function and every `/che-ship` gate is a DbC contract: scope → review → compliance → QA → post-increment consistency, five executable gates, zero opinions.
 3. **[Specification by Example / SBE](https://en.wikipedia.org/wiki/Specification_by_example) (Gojko Adzic, 2011)** — Specs are written as concrete examples the *customer* understands, not as abstract imperative checklists. `/che-spec` always returns an example-led spec, not a bullet list of TODOs. If you can't write the example, you don't understand the problem well enough to start.
 4. **[SpecFlow](https://www.specflow.com/) / Cucumber-school BDD** — The Che **3-Layer Rulebook** is directly inspired by SpecFlow's 15-year-old enterprise topology: *L1 Domains playbooks* = feature files (customer language), *L2 Router files (CHE_RULES / CHE_COMMANDS)* = step-binding registration (titles + links only, no bodies), *L3 Skills (SKILL.md)* = reusable step definitions & hooks. The terminology is ours, the topology is theirs.
 
@@ -150,7 +150,7 @@ Then (and **only then** — after the whole structure is in place) you invoke ag
 1. **Onboard** → `/che-xray` (automatic scan of the code) + `/che-onboarding` (human product context). Once per project, and the gate before the first spec.
 2. **Plan** → `/che-spec` generates a SBE (Specification-by-Example) execution spec.
 3. **Execute** → `/che-act` runs the multi-domain implementation loop.
-4. **Deliver** → `/che-ship` passes the four executable DbC gates (scope → review → compliance → QA) then opens a Draft PR.
+4. **Deliver** → `/che-ship` passes the five executable DbC gates (scope → review → compliance → QA → post-increment consistency) then opens a Draft PR.
 
 The full command reference, including `task`, `state` (SQLite FTS5), `rag`, `export`/`import` portability and safe `eject`, is in [docs/cli-reference.md](./docs/cli-reference.md).
 
@@ -273,8 +273,8 @@ When the work is done:
 /che-ship
 ```
 
-`/che-ship` is not a git wrapper: it runs four executable gates in a fixed order *before* touching
-git (scope → review → compliance → QA), then makes atomic conventional commits, pushes, and opens a
+`/che-ship` is not a git wrapper: it runs five executable gates in a fixed order *before* touching
+git (scope → review → compliance → QA → post-increment consistency), then makes atomic conventional commits, pushes, and opens a
 **Draft PR** assigned to you.
 
 ### E. Needing design
@@ -328,6 +328,8 @@ writes the failing test first, then the minimal fix, then shows you how to verif
 | `/che-explain <PR_URL / TICKET / branch>` | You want to *understand* what a PR, ticket or branch is about: plain language, Mermaid diagrams and attention points. Add `--deep` for technical depth. No verdict. |
 | `/che-review <PR_URL> --ticket <url>` | You want a blocking review: runtime breakage, security/PII, unjustified dependencies, scope deviation. |
 | `/che-pr-comments <PR_URL>` | The PR has many comments; get a triage of what to fix, what to reply, what to resolve silently. |
+| `/che-iterate <prompt> [--worktree / --pr]` | You have a follow-up prompt — a change request or an analysis — for the bound worktree or an open PR, held to the same engineering standard as a slice (mini-envelope + TDD loop). An analysis-only prompt writes nothing. |
+| `/che-last-pass <PR_URL> <worktree>` | One final quality pass over an open PR before review: runs `che-code-review`, fixes every CRITICAL/HIGH, commits and pushes, checks docs / env vars / observability, and refreshes the PR body. Never merges, never force-pushes. |
 | `/che-ci-fix <actions_run_or_pr_url>` | CI is red. Classifies the failure and applies a minimal fix — and stops without touching code when the cause is infrastructure or external. |
 | `/che-manual-plan --worktree <path>` | You want the manual test plan to be *executable*: scaffolds it (or migrates a legacy prose one), fills each acceptance criterion's contract, and gates it with `che manual-plan validate`. |
 | `/che-manual-test --worktree <path> --task-id <slug>` | You want that validated plan executed by an agent — Chrome DevTools MCP for the UI, the terminal for HTTP/API — with screenshot, video and log evidence per criterion. |
@@ -368,7 +370,7 @@ The full rationale, 9 opinionated stances, 5 anti-goals and methodology referenc
 | `che config <sid> <wt>` | Session | Terminal CLI | Session flags: `--lang-chat` / `--lang-docs` / `--pt-check` etc. |
 | `/che-spec` (IDE)      | Project → Worktree | Agent slash-command (Claude Code) | SBE (Specification-by-Example) specs from PRD / ticket / description. |
 | `/che-act` (IDE)       | Worktree | Agent slash-command (Claude Code) | Multi-domain parallel implementation loop. |
-| `/che-ship` (IDE)      | Delivery | Agent slash-command (Claude Code) + ✅ CLI gates | Four DbC precondition gates (scope → review → compliance → QA), then Draft PR. |
+| `/che-ship` (IDE)      | Delivery | Agent slash-command (Claude Code) + ✅ CLI gates | Five DbC precondition gates (scope → review → compliance → QA → post-increment consistency), then Draft PR. |
 | `che task {list,show,resume,set-status,graph-summary}` | Worktree | Terminal CLI | Task graph read-only inspection. |
 | `che state {rebuild-index,query,search,sanitize}` | Project | Terminal CLI | SQLite FTS5 append-only memory (`<project>/_db/`). |
 | `che rag {build-index,search}` | Project | Terminal CLI | Local sqlite-vec hybrid search. |
